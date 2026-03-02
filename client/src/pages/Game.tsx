@@ -1,0 +1,567 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useGame } from '@/contexts/GameContext';
+import { CARD_DEFINITIONS, CardLetter, GAME_CONSTANTS } from '@/lib/gameTypes';
+import { canUseEffect, canSummonCard, GameAction } from '@/lib/gameEngine';
+import { getAITurnActions, getAIDelayMs } from '@/lib/ai';
+import { useLocation } from 'wouter';
+
+/* ─────────────────────────────────────────────
+   Effect Popup — appears center screen when
+   an effect card is used.
+───────────────────────────────────────────── */
+function EffectPopup({ card, onDone }: { card: CardLetter | null; onDone: () => void }) {
+  useEffect(() => {
+    if (card) {
+      const t = setTimeout(onDone, 1800);
+      return () => clearTimeout(t);
+    }
+  }, [card, onDone]);
+
+  if (!card) return null;
+  const def = CARD_DEFINITIONS[card];
+
+  return (
+    <div className="effect-popup-overlay" onClick={onDone}>
+      <div className="effect-popup" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+        <div className="effect-popup-letter">{card}</div>
+        <div className="effect-popup-name">{def.name}</div>
+        <div className="effect-popup-desc">{def.description}</div>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────
+   Face‑down card (opponent's hand)
+───────────────────────────────────────────── */
+function CardBack({ small }: { small?: boolean }) {
+  return (
+    <div className={`card-back-display ${small ? 'card-sm' : ''}`}>
+      <div className="card-back-pattern">✦</div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────
+   Common card on field (face‑down, shows ATK)
+───────────────────────────────────────────── */
+function FieldCard({ attack, isOpponent }: { attack: number; isOpponent: boolean }) {
+  return (
+    <div className={`field-card ${isOpponent ? 'field-card--opp' : 'field-card--own'}`}>
+      <div className="field-card-img-container">
+        <img src="/uni.png" alt="Uni" className="field-card-img" />
+      </div>
+      <div className="field-card-label">Uni</div>
+      <div className="field-card-atk">{attack}</div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────
+   Empty slot on field
+───────────────────────────────────────────── */
+function EmptySlot() {
+  return <div className="field-slot-empty" />;
+}
+
+/* ─────────────────────────────────────────────
+   Hand card (player — shows letter)
+───────────────────────────────────────────── */
+function HandCard({ letter, selected, onClick, onRightClick, dimmed }: {
+  letter: string;
+  selected: boolean;
+  onClick: () => void;
+  onRightClick: () => void;
+  dimmed?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      onContextMenu={(e: React.MouseEvent) => { e.preventDefault(); onRightClick(); }}
+      className={`hand-card ${selected ? 'hand-card--selected' : ''} ${dimmed ? 'hand-card--dimmed' : ''}`}
+    >
+      <span className="hand-card-letter">{letter}</span>
+    </button>
+  );
+}
+
+/* ─────────────────────────────────────────────
+   Card detail modal (right‑click)
+───────────────────────────────────────────── */
+function CardDetailModal({ letter, onClose }: { letter: string; onClose: () => void }) {
+  const cardDef = CARD_DEFINITIONS[letter as CardLetter];
+  if (!cardDef) return null;
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-card-detail" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+        <div className="modal-card-letter">{letter}</div>
+        <h3 className="modal-card-name">{cardDef.name}</h3>
+        <p className="modal-card-desc">{cardDef.description}</p>
+        <div className="modal-card-cost">コスト: {cardDef.cost}</div>
+        <button onClick={onClose} className="modal-close-btn">閉じる</button>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────
+   Action menu (Use / Summon) — bottom sheet
+───────────────────────────────────────────── */
+function CardActionMenu({ card, canUse, canSummon, onUse, onSummon, onCancel, cost }: {
+  card: CardLetter;
+  canUse: boolean;
+  canSummon: boolean;
+  onUse: () => void;
+  onSummon: () => void;
+  onCancel: () => void;
+  cost: number;
+}) {
+  const def = CARD_DEFINITIONS[card];
+  return (
+    <div className="modal-overlay action-menu-overlay" onClick={onCancel}>
+      <div className="action-menu animate-slide-up" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
+        <div className="action-menu-header">
+          <div className="action-menu-card-preview">{card}</div>
+          <div className="action-menu-info">
+            <div className="action-menu-name">{def.name} ({cost} Cost)</div>
+            <div className="action-menu-desc">{def.description}</div>
+          </div>
+        </div>
+        <div className="action-menu-buttons">
+          <button onClick={onUse} disabled={!canUse} className="action-btn action-btn--use">
+            <span className="action-btn-icon">✦</span>
+            <span>使用する</span>
+            <span className="action-btn-sub">エフェクト発動</span>
+          </button>
+          <button onClick={onSummon} disabled={!canSummon} className="action-btn action-btn--summon">
+            <span className="action-btn-icon">▼</span>
+            <span>召喚する</span>
+            <span className="action-btn-sub">Uniとして配置</span>
+          </button>
+        </div>
+        <button onClick={onCancel} className="action-cancel-btn">キャンセル</button>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────
+   Selection Overlay (Quest / Counter)
+   Used for choosing cards to return or countering.
+───────────────────────────────────────────── */
+function SelectionOverlay({ state, onResolve }: {
+  state: NonNullable<any>;
+  onResolve: (selected: CardLetter[], useCounter?: boolean) => void
+}) {
+  const [selected, setSelected] = useState<CardLetter[]>([]);
+
+  if (state.type === 'QUEST') {
+    const isReady = selected.length === 2;
+    return (
+      <div className="modal-overlay selection-overlay">
+        <div className="selection-modal animate-fade-in">
+          <h2>Quest: デッキに戻す2枚を選択</h2>
+          <div className="selection-cards">
+            {state.cards.map((c: CardLetter, i: number) => (
+              <button
+                key={i}
+                className={`selection-card ${selected.includes(c) ? 'selection-card--active' : ''}`}
+                onClick={() => {
+                  if (selected.includes(c)) setSelected(selected.filter(x => x !== c));
+                  else if (selected.length < 2) setSelected([...selected, c]);
+                }}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+          <button
+            disabled={!isReady}
+            onClick={() => onResolve(selected)}
+            className="selection-submit"
+          >
+            決定して戻す
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (state.type === 'COUNTER') {
+    return (
+      <div className="modal-overlay selection-overlay">
+        <div className="counter-modal animate-pulse">
+          <div className="counter-alert">相手が {state.pendingAction.resolvedCard} を使用！</div>
+          <h2>Mirrorでカウンターしますか？</h2>
+          <p>手札の「M」を消費して効果を跳ね返します。</p>
+          <div className="counter-buttons">
+            <button onClick={() => onResolve([], true)} className="counter-btn counter-btn--yes">✦ Mirror発動</button>
+            <button onClick={() => onResolve([], false)} className="counter-btn counter-btn--no">見送る</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+}
+
+/* ─────────────────────────────────────────────
+   Game Log
+───────────────────────────────────────────── */
+function GameLogPanel({ logs, show, onToggle }: {
+  logs: Array<{ turn: number; action: string; player: string }>;
+  show: boolean;
+  onToggle: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (ref.current && show) ref.current.scrollTop = ref.current.scrollHeight;
+  }, [logs, show]);
+
+  return (
+    <div className={`log-panel ${show ? 'log-panel--open' : ''}`}>
+      <button onClick={onToggle} className="log-toggle">
+        ログ {show ? 'CLOSE' : 'OPEN'} ({logs.length})
+      </button>
+      {show && (
+        <div ref={ref} className="log-scroll">
+          {logs.slice(-40).map((log, i) => (
+            <div key={i} className={`log-entry ${log.player === 'player1' ? 'log-entry--self' : 'log-entry--opp'}`}>
+              <span className="log-turn">T{log.turn}</span> {log.action}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ═════════════════════════════════════════════
+   MAIN GAME COMPONENT
+═════════════════════════════════════════════ */
+export default function Game() {
+  const { state: gameState, dispatch } = useGame();
+  const [selectedCard, setSelectedCard] = useState<CardLetter | null>(null);
+  const [detailCard, setDetailCard] = useState<string | null>(null);
+  const [showLog, setShowLog] = useState(false);
+  const [aiProcessing, setAiProcessing] = useState(false);
+  const [effectPopupCard, setEffectPopupCard] = useState<CardLetter | null>(null);
+  const [, setLocation] = useLocation();
+
+  const isPlayerTurn = gameState.currentPlayer === 'player1';
+  const player = gameState.player1;
+  const opponent = gameState.player2;
+
+  /* ── AI turn ── */
+  const processAITurn = useCallback(() => {
+    if (gameState.currentPlayer !== 'player2' || gameState.status !== 'playing') return;
+    setAiProcessing(true);
+    const actions = getAITurnActions(gameState);
+    let delay = 0;
+    actions.forEach((action, idx) => {
+      delay += getAIDelayMs();
+      setTimeout(() => {
+        // Show popup for AI effect cards
+        if (action.type === 'USE_EFFECT_CARD') {
+          setEffectPopupCard(action.card);
+        }
+        dispatch(action);
+        if (idx === actions.length - 1) setAiProcessing(false);
+      }, delay);
+    });
+  }, [gameState, dispatch]);
+
+  useEffect(() => {
+    if (gameState.currentPlayer === 'player2' && gameState.status === 'playing' && !aiProcessing) {
+      const t = setTimeout(processAITurn, 600);
+      return () => clearTimeout(t);
+    }
+  }, [gameState.currentPlayer, gameState.status, aiProcessing, processAITurn]);
+
+  /* ── handlers ── */
+  const handleCardClick = (card: CardLetter) => {
+    if (!isPlayerTurn || aiProcessing) return;
+    setSelectedCard(card);
+  };
+
+  const handleUseCard = () => {
+    if (!selectedCard || !isPlayerTurn) return;
+    setEffectPopupCard(selectedCard);
+    dispatch({ type: 'USE_EFFECT_CARD', playerId: 'player1', card: selectedCard });
+    setSelectedCard(null);
+  };
+
+  const handleSummonCard = () => {
+    if (!selectedCard || !isPlayerTurn) return;
+    dispatch({ type: 'SUMMON_COMMON_CARD', playerId: 'player1', card: selectedCard });
+    setSelectedCard(null);
+  };
+
+  const handleAttackAll = () => {
+    if (isPlayerTurn && player.commonCards.length > 0) {
+      dispatch({ type: 'ATTACK_ALL', playerId: 'player1' });
+    }
+  };
+
+  const handleEndTurn = () => {
+    if (isPlayerTurn) dispatch({ type: 'END_TURN' });
+  };
+
+  const handleReset = () => {
+    dispatch({ type: 'RESET_GAME' });
+    setSelectedCard(null);
+    setAiProcessing(false);
+  };
+
+  const playerCanUseEffect = selectedCard ? (
+    canUseEffect(gameState, 'player1', selectedCard) &&
+    (selectedCard !== 'W' || opponent.commonGraveyard.length > 0)
+  ) : false;
+  const playerCanSummonCard = canSummonCard(gameState, 'player1');
+
+  const handleResolveSelection = (selected: CardLetter[], useCounter?: boolean) => {
+    dispatch({ type: 'RESOLVE_SELECTION', selectedCards: selected, useCounter });
+  };
+
+  const MAX_FIELD = 5;
+
+  return (
+    <div className="game-root">
+
+      {/* ── Top bar ── */}
+      <header className="top-bar">
+        <button onClick={() => setLocation('/')} className="top-btn">← 戻る</button>
+        <div className="top-info">
+          <span>ターン {gameState.turn}</span>
+          <span className="top-sep">|</span>
+          <span className={isPlayerTurn ? 'you-indicator' : 'opp-indicator'}>
+            {isPlayerTurn ? 'あなたのターン' : (aiProcessing ? 'AI思考中…' : '相手のターン')}
+          </span>
+        </div>
+        <button onClick={handleReset} className="top-btn">リセット</button>
+      </header>
+
+      {/* ── Board ── */}
+      <main className="board">
+
+        {/* ── Opponent Hand (face‑down) ── */}
+        <div className="hand-row hand-row--opp">
+          {opponent.hand.map((_: CardLetter, i: number) => (
+            <CardBack key={`ohand-${i}`} />
+          ))}
+        </div>
+
+        {/* ── Opponent stats ── */}
+        <div className="stats-row">
+          <div className="stat-block">
+            <span className="stat-label">AI</span>
+            <span className="stat-lp">{opponent.life}</span>
+            <div className="lp-bar"><div className="lp-fill lp-fill--opp" style={{ width: `${(opponent.life / GAME_CONSTANTS.INITIAL_LIFE) * 100}%` }} /></div>
+          </div>
+          <div className="stat-side">
+            <span>手札 {opponent.hand.length}</span>
+            <span>デッキ {opponent.deck.length}</span>
+            <span>コスト {opponent.cost}/3</span>
+          </div>
+          <div className="applied-effects">
+            {opponent.appliedEffects.map((e, i) => (
+              <span key={i} className={`effect-icon effect-icon--${e.card}`} title={CARD_DEFINITIONS[e.card].name}>
+                {e.card}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* ── Opponent field ── */}
+        <div className="field-row">
+          <div className="field-side-box">
+            <div className="deck-icon">山</div>
+            <div className="deck-count">{opponent.deck.length}</div>
+          </div>
+          <div className="field-cards">
+            {Array.from({ length: MAX_FIELD }).map((_, idx) => (
+              <div key={`of-${idx}`}>
+                {idx < opponent.commonCards.length ? (
+                  <FieldCard attack={(opponent.commonCards[idx] as any).attack} isOpponent={true} />
+                ) : (
+                  <EmptySlot />
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="field-side-box">
+            <div className="grave-icon">墓</div>
+            <div className="grave-count">{opponent.graveyard.length}</div>
+          </div>
+        </div>
+
+        {/* ── Center divider ── */}
+        <div className="center-divider">
+          <div className="divider-line" />
+          {/* Status badges */}
+          <div className="badges">
+            {!player.canPlayCards && <span className="badge badge--red">行動不能</span>}
+            {!player.canSummon && <span className="badge badge--purple">召喚不可</span>}
+            {player.appliedEffects.length > 0 && (
+              <span className="badge badge--blue">
+                {player.appliedEffects.map(e => CARD_DEFINITIONS[e.card].name).join(', ')}
+              </span>
+            )}
+          </div>
+          <div className="divider-line" />
+        </div>
+
+        {/* ── Player field ── */}
+        <div className="field-row">
+          <div className="field-side-box">
+            <div className="deck-icon">山</div>
+            <div className="deck-count">{player.deck.length}</div>
+          </div>
+          <div className="field-cards">
+            {Array.from({ length: MAX_FIELD }).map((_, idx) => (
+              <div key={`pf-${idx}`}>
+                {idx < player.commonCards.length ? (
+                  <FieldCard attack={(player.commonCards[idx] as any).attack} isOpponent={false} />
+                ) : (
+                  <EmptySlot />
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="field-side-box">
+            <div className="grave-icon">墓</div>
+            <div className="grave-count">{player.graveyard.length}</div>
+          </div>
+        </div>
+
+        {/* ── Player stats ── */}
+        <div className="stats-row">
+          <div className="stat-block">
+            <span className="stat-label">YOU</span>
+            <span className="stat-lp stat-lp--you">{player.life}</span>
+            <div className="lp-bar"><div className="lp-fill lp-fill--you" style={{ width: `${(player.life / GAME_CONSTANTS.INITIAL_LIFE) * 100}%` }} /></div>
+          </div>
+          <div className="stat-side">
+            <span>コスト {player.cost}/3</span>
+            <span>エフェクト {player.effectCardsUsedThisTurn}/3</span>
+            <span>召喚 {player.summonedThisTurn ? '済' : '可'}</span>
+          </div>
+          <div className="applied-effects">
+            {player.appliedEffects.map((e, i) => (
+              <span key={i} className={`effect-icon effect-icon--${e.card}`} title={CARD_DEFINITIONS[e.card].name}>
+                {e.card}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* ── X-Ray reveal ── */}
+        {gameState.xrayRevealed && (
+          <div className="xray-banner">
+            <span>X-Ray</span>
+            {opponent.hand.map((c: CardLetter, i: number) => (
+              <span key={i} className="xray-card">{c}</span>
+            ))}
+            {opponent.deck.length > 0 && (
+              <>
+                <span className="xray-sep">|次</span>
+                <span className="xray-card xray-card--deck">{opponent.deck[opponent.deck.length - 1]}</span>
+              </>
+            )}
+          </div>
+        )}
+
+      </main>
+
+      {/* ── Action buttons ── */}
+      <div className="action-row">
+        {player.commonCards.length > 0 && (
+          <button
+            onClick={handleAttackAll}
+            disabled={!isPlayerTurn || aiProcessing || !player.canDirectAttack || player.attackedThisTurn}
+            className="game-btn game-btn--attack"
+          >
+            攻撃 ({player.commonCards.reduce((s: number, c: any) => s + c.attack, 0)})
+          </button>
+        )}
+        <button
+          onClick={handleEndTurn}
+          disabled={!isPlayerTurn || aiProcessing}
+          className="game-btn game-btn--end"
+        >
+          ターン終了
+        </button>
+      </div>
+
+      {/* ── Player Hand ── */}
+      <div className="hand-row hand-row--player">
+        {player.hand.map((card: CardLetter, idx: number) => (
+          <HandCard
+            key={`${card}-${idx}`}
+            letter={card}
+            selected={selectedCard === card}
+            onClick={() => handleCardClick(card)}
+            onRightClick={() => setDetailCard(card)}
+            dimmed={!isPlayerTurn || aiProcessing || !player.canPlayCards}
+          />
+        ))}
+      </div>
+      <div className="hand-hint">タップで選択 · 右クリックで詳細</div>
+
+      {/* ── Game Log ── */}
+      <GameLogPanel logs={gameState.log} show={showLog} onToggle={() => setShowLog(!showLog)} />
+
+      {/* ── Effect popup ── */}
+      <EffectPopup card={effectPopupCard} onDone={() => setEffectPopupCard(null)} />
+
+      {/* ── Action menu ── */}
+      {selectedCard && isPlayerTurn && !aiProcessing && (
+        <CardActionMenu
+          card={selectedCard}
+          canUse={playerCanUseEffect}
+          canSummon={playerCanSummonCard}
+          cost={CARD_DEFINITIONS[selectedCard].cost}
+          onUse={handleUseCard}
+          onSummon={handleSummonCard}
+          onCancel={() => setSelectedCard(null)}
+        />
+      )}
+
+      {/* ── Selection Overlay ── */}
+      {gameState.selectionState && (
+        <SelectionOverlay
+          state={gameState.selectionState}
+          onResolve={handleResolveSelection}
+        />
+      )}
+
+      {/* ── Card detail modal ── */}
+      {detailCard && <CardDetailModal letter={detailCard} onClose={() => setDetailCard(null)} />}
+
+      {/* ── Game Over ── */}
+      {gameState.status !== 'playing' && (
+        <div className="modal-overlay">
+          <div className="gameover-modal">
+            <div className={`gameover-header ${gameState.status === 'player1-win' ? 'gameover--win' : 'gameover--lose'}`}>
+              <div className="gameover-title">
+                {gameState.status === 'player1-win' ? 'VICTORY' : 'DEFEAT'}
+              </div>
+              <div className="gameover-subtitle">
+                {gameState.status === 'player1-win' ? 'おめでとうございます！' : '次回に期待！'}
+              </div>
+            </div>
+            <div className="gameover-body">
+              <div className="gameover-stat"><span>ターン</span><span>{gameState.turn}</span></div>
+              <div className="gameover-stat"><span>あなた</span><span>{player.life} LP</span></div>
+              <div className="gameover-stat"><span>AI</span><span>{opponent.life} LP</span></div>
+              <button onClick={handleReset} className="gameover-btn gameover-btn--play">もう一度</button>
+              <button onClick={() => setLocation('/')} className="gameover-btn gameover-btn--home">ホーム</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

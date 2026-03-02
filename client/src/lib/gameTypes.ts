@@ -1,0 +1,326 @@
+/**
+ * Game Type Definitions
+ * Alphabet Card Game - Core Data Structures
+ */
+
+// Card Types
+export type CardLetter = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' |
+  'K' | 'L' | 'M' | 'N' | 'O' | 'P' | 'Q' | 'R' | 'S' | 'T' |
+  'U' | 'V' | 'W' | 'X' | 'Y' | 'Z';
+
+export interface Card {
+  letter: CardLetter;
+  name: string;
+  description: string;
+  cost: number; // Cost to use as effect card
+}
+
+export interface CommonCard {
+  id: string;
+  attack: number;
+  defense: number;
+}
+
+export interface EffectCard extends Card {
+  effect: (gameState: GameState, targetPlayer: 'self' | 'opponent') => void;
+}
+
+/**
+ * Applied effects that persist across turns or until triggered.
+ * Each effect has a source card letter and an optional duration.
+ */
+export interface AppliedEffect {
+  card: CardLetter;
+  /** How many turns remaining. -1 = until triggered (e.g. Undead, Block) */
+  turnsRemaining: number;
+}
+
+// Player State
+export interface PlayerState {
+  id: string;
+  name: string;
+  life: number;
+  hand: CardLetter[]; // Cards in hand
+  deck: CardLetter[]; // Cards remaining in deck
+  graveyard: CardLetter[]; // Used cards
+  commonCards: CommonCard[]; // Cards on field (max 5)
+  effectCards: CardLetter[]; // Active effect card letters on field (legacy, kept for compat)
+  appliedEffects: AppliedEffect[]; // Persistent effects with duration tracking
+  cost: number; // Current cost pool
+  maxCost: number; // Max cost per turn (3)
+  isAI: boolean;
+  summonedThisTurn: boolean; // Whether player already summoned a common card this turn
+  attackedThisTurn: boolean; // Whether player already attacked this turn (1 attack per turn)
+  canPlayCards: boolean; // Whether player can play cards (false after Overdose)
+  canSummon: boolean; // Whether player can summon (false after Lock)
+  canDirectAttack: boolean; // Whether player can attack directly (false after Infinity)
+  effectCardsUsedThisTurn: number; // Number of effect cards used this turn
+  zeroUsed: boolean; // Whether Z (Zero) has been used by this player
+  commonGraveyard: string[]; // IDs/Names of summoned Uni cards that were destroyed
+}
+
+// Game State
+export type GamePhase = 'draw' | 'main' | 'summon' | 'battle' | 'end';
+export type GameStatus = 'playing' | 'player1-win' | 'player2-win' | 'dead';
+
+export interface GameState {
+  player1: PlayerState;
+  player2: PlayerState;
+  currentPlayer: 'player1' | 'player2';
+  phase: GamePhase;
+  turn: number;
+  status: GameStatus;
+  log: GameLog[];
+  selectedCard: CardLetter | null;
+  selectedTarget: string | null; // Common card ID or player
+  xrayRevealed: boolean; // Whether X-Ray is currently active for viewing
+  selectionState: {
+    type: 'QUEST' | 'COUNTER';
+    playerId: 'player1' | 'player2';
+    cards?: CardLetter[]; // Current hand or drawn cards to select from
+    pendingAction?: any;   // Action to resolve after selection
+  } | null;
+}
+
+// Game Log
+export interface GameLog {
+  turn: number;
+  player: 'player1' | 'player2';
+  action: string;
+  card?: CardLetter;
+  timestamp: number;
+}
+
+// Card Definitions
+export const CARD_DEFINITIONS: Record<CardLetter, Card> = {
+  A: {
+    letter: 'A',
+    name: 'Attack',
+    description: '相手プレイヤーに1000ダメージを与える。',
+    cost: 1,
+  },
+  B: {
+    letter: 'B',
+    name: 'Block',
+    description: '次の相手の攻撃を1回無効にする。',
+    cost: 1,
+  },
+  C: {
+    letter: 'C',
+    name: 'Copy',
+    description: '直前に使用された相手のエフェクト効果をコピーして発動する。',
+    cost: 1,
+  },
+  D: {
+    letter: 'D',
+    name: 'Draw',
+    description: 'デッキからカードを2枚引く。',
+    cost: 1,
+  },
+  E: {
+    letter: 'E',
+    name: 'Erase',
+    description: '相手の手札からランダムに1枚捨てさせる。',
+    cost: 1,
+  },
+  F: {
+    letter: 'F',
+    name: 'Force',
+    description: '相手の場のコモンカード1枚をデッキに戻す。',
+    cost: 1,
+  },
+  G: {
+    letter: 'G',
+    name: 'Guard',
+    description: '自分のコモンカード1枚を相手の効果から守る。',
+    cost: 1,
+  },
+  H: {
+    letter: 'H',
+    name: 'Heal',
+    description: '自分のライフを1000回復する。',
+    cost: 1,
+  },
+  I: {
+    letter: 'I',
+    name: 'Infinity',
+    description: '場を最大5枚までコモンカードで埋める。このターン直接攻撃不可。',
+    cost: 1,
+  },
+  J: {
+    letter: 'J',
+    name: 'Joker',
+    description: '任意のアルファベットカードとして使用できる。',
+    cost: 1,
+  },
+  K: {
+    letter: 'K',
+    name: 'Knockout',
+    description: '相手のコモンカード1枚を破壊する。',
+    cost: 1,
+  },
+  L: {
+    letter: 'L',
+    name: 'Lock',
+    description: '相手は次のターン、コモンカードを召喚できない。',
+    cost: 1,
+  },
+  M: {
+    letter: 'M',
+    name: 'Mirror',
+    description: '相手が使用したエフェクト効果を相手自身に跳ね返す。',
+    cost: 1,
+  },
+  N: {
+    letter: 'N',
+    name: 'Negative',
+    description: '相手に1500ダメージ、自分に500ダメージ。',
+    cost: 1,
+  },
+  O: {
+    letter: 'O',
+    name: 'Overdose',
+    description: '相手に2000ダメージ。次ターン行動不能。',
+    cost: 1,
+  },
+  P: {
+    letter: 'P',
+    name: 'Protect',
+    description: '次のターンまで受けるダメージを半減する。',
+    cost: 1,
+  },
+  Q: {
+    letter: 'Q',
+    name: 'Quest',
+    description: '3枚引き、手札から2枚をデッキの底に戻す。',
+    cost: 1,
+  },
+  R: {
+    letter: 'R',
+    name: 'Recall',
+    description: '自分の墓地からエフェクトカード1枚を手札に戻す。',
+    cost: 1,
+  },
+  S: {
+    letter: 'S',
+    name: 'Steal',
+    description: '相手の墓地からエフェクトカード1枚を手札に加える。',
+    cost: 1,
+  },
+  T: {
+    letter: 'T',
+    name: 'Time Machine',
+    description: 'コスト2回復。手札をすべてデッキに戻し、同数引き直す。',
+    cost: 1,
+  },
+  U: {
+    letter: 'U',
+    name: 'Undead',
+    description: 'ライフ0時、500で復活する（1回のみ）。',
+    cost: 1,
+  },
+  V: {
+    letter: 'V',
+    name: 'Void',
+    description: '次ターンの相手コストを2に減らす。',
+    cost: 1,
+  },
+  W: {
+    letter: 'W',
+    name: 'Warp',
+    description: '相手の墓地からコモンカード1枚を自分の場に召喚する。',
+    cost: 1,
+  },
+  X: {
+    letter: 'X',
+    name: 'X-Ray',
+    description: '相手の手札と山札の一番上を確認する。',
+    cost: 1,
+  },
+  Y: {
+    letter: 'Y',
+    name: 'Yellow',
+    description: 'コスト2消費。場のすべてのカードを墓地に送る。',
+    cost: 2,
+  },
+  Z: {
+    letter: 'Z',
+    name: 'Zero',
+    description: '相手のライフを半分にする（ゲーム中1回のみ）。',
+    cost: 1,
+  },
+};
+
+// Game Constants
+export const GAME_CONSTANTS = {
+  INITIAL_LIFE: 10000,
+  INITIAL_COST: 3,
+  COST_PER_TURN: 3,
+  MAX_HAND_SIZE: 7,
+  MAX_COMMON_CARDS: 5,
+  MAX_EFFECT_CARDS_PER_TURN: 3,
+  COMMON_CARD_ATTACK: 1000,
+  COMMON_CARD_DEFENSE: 1000,
+  DRAW_PER_TURN: 2,
+};
+
+// Utility Functions
+export function getAllCardLetters(): CardLetter[] {
+  return Object.keys(CARD_DEFINITIONS) as CardLetter[];
+}
+
+export function createInitialDeck(): CardLetter[] {
+  return getAllCardLetters().sort(() => Math.random() - 0.5);
+}
+
+export function createInitialPlayerState(id: string, name: string, isAI: boolean = false): PlayerState {
+  const deck = createInitialDeck();
+  const hand: CardLetter[] = [];
+
+  // Draw initial cards (5 cards for opening hand)
+  for (let i = 0; i < 5 && deck.length > 0; i++) {
+    const card = deck.pop();
+    if (card) hand.push(card);
+  }
+  return {
+    id,
+    name,
+    life: GAME_CONSTANTS.INITIAL_LIFE,
+    hand,
+    deck,
+    graveyard: [],
+    commonCards: [],
+    effectCards: [],
+    appliedEffects: [],
+    cost: GAME_CONSTANTS.INITIAL_COST,
+    maxCost: GAME_CONSTANTS.INITIAL_COST,
+    isAI,
+    summonedThisTurn: false,
+    attackedThisTurn: false,
+    canPlayCards: true,
+    canSummon: true,
+    canDirectAttack: true,
+    effectCardsUsedThisTurn: 0,
+    zeroUsed: false,
+    commonGraveyard: [],
+  };
+}
+
+export function createInitialGameState(): GameState {
+  const player1 = createInitialPlayerState('player1', 'Player 1', false);
+  const player2 = createInitialPlayerState('player2', 'AI', true);
+
+  return {
+    player1,
+    player2,
+    currentPlayer: 'player1',
+    phase: 'main',
+    turn: 1,
+    status: 'playing',
+    log: [],
+    selectedCard: null,
+    selectedTarget: null,
+    xrayRevealed: false,
+    selectionState: null,
+  };
+}
