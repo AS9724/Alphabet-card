@@ -246,11 +246,31 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.2rem;
   flex-shrink: 0;
-  padding: 0.25rem 0;
+  padding: 0.25rem 0.5rem;
   flex-wrap: nowrap;
   overflow-x: auto;
+  max-width: 100vw;
+  scrollbar-width: none;
+  /* Hide scrollbar for cleaner look on mobile */
+}
+
+.hand-row::-webkit-scrollbar {
+  display: none;
+}
+
+/* On very small devices, allow subtle overlap by using negative gap if possible, 
+   but cleaner to just reduce width further */
+@media (max-width: 480px) {
+  .hand-row {
+    gap: -8px;
+    /* Slight overlap */
+    padding-left: 1rem;
+    padding-right: 1rem;
+    justify-content: flex-start;
+    /* Start from left on overflow */
+  }
 }
 
 .hand-row--opp {
@@ -314,6 +334,22 @@
   color: #111;
   line-height: 1;
   letter-spacing: -1.5px;
+}
+
+@media (max-width: 480px) {
+  .hand-card {
+    width: 60px;
+    height: 84px;
+    border-width: 2px;
+  }
+
+  .hand-card-letter {
+    font-size: 2rem;
+  }
+
+  .hand-card--selected {
+    transform: translateY(-12px) scale(1.05);
+  }
 }
 
 @media (min-width: 640px) {

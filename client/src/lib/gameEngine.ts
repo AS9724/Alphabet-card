@@ -657,10 +657,13 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
       return state;
     }
 
-    case 'X': { // X-Ray — Reveal opponent's hand (set xrayRevealed flag)
+    case 'X': { // X-Ray — Reveal opponent's hand for caster
       return {
         ...state,
-        xrayRevealed: true,
+        [casterId]: {
+          ...state[casterId],
+          xrayRevealed: true,
+        },
       };
     }
 
@@ -784,6 +787,10 @@ export function attackWithCommon(state: GameState, attackerPlayerId: 'player1' |
   const attackerCard = attacker.commonCards.find(c => c.id === attackerCardId);
   if (!attackerCard) return state;
 
+  if (!attacker.canPlayCards) {
+    return addLog(state, `${attacker.name}は現在行動不能です`);
+  }
+
   if (targetCardId) {
     // Attack opponent's common card
     const targetCard = opponent.commonCards.find(c => c.id === targetCardId);
@@ -817,6 +824,11 @@ export function attackAll(state: GameState, playerId: 'player1' | 'player2'): Ga
   const opponent = state[opponentId];
 
   if (player.commonCards.length === 0) return state;
+
+  if (!player.canPlayCards) {
+    return addLog(state, `${player.name}は現在行動不能です`);
+  }
+
   if (!player.canDirectAttack) {
     return addLog(state, `このターンは直接攻撃できない`);
   }
@@ -909,7 +921,6 @@ export function endTurn(state: GameState): GameState {
     currentPlayer: nextPlayer,
     phase: 'main',
     turn: nextTurn,
-    xrayRevealed: false,
     [nextPlayer]: {
       ...nextPlayerState,
       cost: costThisTurn,
@@ -920,6 +931,7 @@ export function endTurn(state: GameState): GameState {
       canDirectAttack: true,
       effectCardsUsedThisTurn: 0,
       appliedEffects: newAppliedEffects,
+      xrayRevealed: false, // Reset X-Ray at start of turn
     },
     // Reset current player's per-turn flags
     [currentPlayer]: {

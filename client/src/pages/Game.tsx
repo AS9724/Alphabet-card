@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useGame } from '@/contexts/GameContext';
 import { CARD_DEFINITIONS, CardLetter, GAME_CONSTANTS } from '@/lib/gameTypes';
 import { canUseEffect, canSummonCard, GameAction } from '@/lib/gameEngine';
-import { getAITurnActions, getAIDelayMs } from '@/lib/ai';
+import { getAITurnActions, getAIDelayMs, getAISelectionAction } from '@/lib/ai';
 import { useLocation } from 'wouter';
 
 /* ─────────────────────────────────────────────
@@ -274,11 +274,24 @@ export default function Game() {
   }, [gameState, dispatch]);
 
   useEffect(() => {
-    if (gameState.currentPlayer === 'player2' && gameState.status === 'playing' && !aiProcessing) {
+    if (gameState.currentPlayer === 'player2' && gameState.status === 'playing' && !aiProcessing && !gameState.selectionState) {
       const t = setTimeout(processAITurn, 600);
       return () => clearTimeout(t);
     }
-  }, [gameState.currentPlayer, gameState.status, aiProcessing, processAITurn]);
+  }, [gameState.currentPlayer, gameState.status, aiProcessing, processAITurn, gameState.selectionState]);
+
+  /* ── AI selection (Counter/Quest) ── */
+  useEffect(() => {
+    if (gameState.selectionState?.playerId === 'player2' && gameState.status === 'playing') {
+      const action = getAISelectionAction(gameState);
+      if (action) {
+        const delay = getAIDelayMs();
+        setTimeout(() => {
+          dispatch(action);
+        }, delay);
+      }
+    }
+  }, [gameState.selectionState, gameState.status, dispatch]);
 
   /* ── handlers ── */
   const handleCardClick = (card: CardLetter) => {
@@ -457,8 +470,8 @@ export default function Game() {
           </div>
         </div>
 
-        {/* ── X-Ray reveal ── */}
-        {gameState.xrayRevealed && (
+        {/* ── X-Ray reveal (Only show if this player revealed it) ── */}
+        {player.xrayRevealed && (
           <div className="xray-banner">
             <span>X-Ray</span>
             {opponent.hand.map((c: CardLetter, i: number) => (
@@ -529,8 +542,8 @@ export default function Game() {
         />
       )}
 
-      {/* ── Selection Overlay ── */}
-      {gameState.selectionState && (
+      {/* ── Selection Overlay (Only show if it's player1's turn to select) ── */}
+      {gameState.selectionState && gameState.selectionState.playerId === 'player1' && (
         <SelectionOverlay
           state={gameState.selectionState}
           onResolve={handleResolveSelection}

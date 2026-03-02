@@ -57,6 +57,7 @@ export interface PlayerState {
   effectCardsUsedThisTurn: number; // Number of effect cards used this turn
   zeroUsed: boolean; // Whether Z (Zero) has been used by this player
   commonGraveyard: string[]; // IDs/Names of summoned Uni cards that were destroyed
+  xrayRevealed: boolean; // Whether this player can see the opponent's hand/deck
 }
 
 // Game State
@@ -73,7 +74,6 @@ export interface GameState {
   log: GameLog[];
   selectedCard: CardLetter | null;
   selectedTarget: string | null; // Common card ID or player
-  xrayRevealed: boolean; // Whether X-Ray is currently active for viewing
   selectionState: {
     type: 'QUEST' | 'COUNTER';
     playerId: 'player1' | 'player2';
@@ -303,6 +303,7 @@ export function createInitialPlayerState(id: string, name: string, isAI: boolean
     effectCardsUsedThisTurn: 0,
     zeroUsed: false,
     commonGraveyard: [],
+    xrayRevealed: false,
   };
 }
 
@@ -320,7 +321,6 @@ export function createInitialGameState(): GameState {
     log: [],
     selectedCard: null,
     selectedTarget: null,
-    xrayRevealed: false,
     selectionState: null,
   };
 }

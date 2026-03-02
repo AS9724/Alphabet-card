@@ -45,16 +45,27 @@ export function getAITurnActions(gameState: GameState): GameAction[] {
     const strategy = getStrategicCards(simState);
     for (const card of strategy) {
       if (effectsUsed >= maxEffects) break;
+
+      const isJoker = card === 'J';
+      const realCard = isJoker ? (strategy.find(c => c !== 'J') || 'A') : card;
+
       if (ai.hand.includes(card) && canUseEffectSimulated(simState, aiId, card)) {
-        actions.push({ type: 'USE_EFFECT_CARD', playerId: aiId, card });
+        actions.push({
+          type: 'USE_EFFECT_CARD',
+          playerId: aiId,
+          card,
+          jokerAs: isJoker ? realCard : undefined
+        });
         effectsUsed++;
-        // Update simulated state roughly
+
+        // Update simulated state
+        const effectiveCard = isJoker ? realCard : card;
         simState = {
           ...simState,
           [aiId]: {
             ...simState[aiId],
             hand: simState[aiId].hand.filter(c => c !== card),
-            cost: simState[aiId].cost - (card === 'Y' ? 2 : 1),
+            cost: simState[aiId].cost - (effectiveCard === 'Y' ? 2 : 1),
             effectCardsUsedThisTurn: simState[aiId].effectCardsUsedThisTurn + 1,
           },
         };
@@ -90,7 +101,7 @@ function canUseEffectSimulated(state: GameState, playerId: 'player1' | 'player2'
   if (player.effectCardsUsedThisTurn >= GAME_CONSTANTS.MAX_EFFECT_CARDS_PER_TURN) return false;
   const costNeeded = card === 'Y' ? 2 : 1;
   if (player.cost < costNeeded) return false;
-  if (card === 'Z' && state.zeroUsed) return false;
+  if (card === 'Z' && player.zeroUsed) return false;
   return true;
 }
 
@@ -133,7 +144,7 @@ function getStrategicCards(state: GameState): CardLetter[] {
   }
 
   // Z for big swing when opponent is high
-  if (opponent.life > 5000 && !state.zeroUsed) {
+  if (opponent.life > 5000 && !ai.zeroUsed) {
     cards.push('Z');
   }
 
@@ -168,21 +179,54 @@ function getStrategicCards(state: GameState): CardLetter[] {
 
 function pickLeastValuableCard(hand: CardLetter[], state: GameState): CardLetter | null {
   if (hand.length === 0) return null;
-
-  // Rank cards by value (lower = more suitable for summoning as common card)
-  const valueMap: Partial<Record<CardLetter, number>> = {
-    'Z': 100, 'O': 90, 'I': 85, 'U': 80,
-    'A': 70, 'N': 65, 'D': 60, 'H': 55,
-    'P': 50, 'B': 50, 'K': 45, 'E': 45,
-    'C': 40, 'M': 40, 'L': 35, 'V': 35,
-    'G': 30, 'F': 30, 'S': 25, 'R': 25,
-    'Q': 20, 'T': 20, 'W': 15, 'X': 10,
-    'J': 95, 'Y': 30,
-  };
-
   const sorted = [...hand].sort((a, b) => (valueMap[a] || 0) - (valueMap[b] || 0));
   return sorted[0];
 }
+
+/**
+ * AI Decision for mid-action selections (Counter, Quest)
+ */
+export function getAISelectionAction(gameState: GameState): GameAction | null {
+  const { selectionState } = gameState;
+  if (!selectionState || selectionState.playerId !== 'player2') return null;
+
+  if (selectionState.type === 'COUNTER' && selectionState.pendingAction) {
+    const ai = gameState.player2;
+    const pendingCard = selectionState.pendingAction.resolvedCard;
+
+    // AI logic for Mirror: Use it if it's a "scary" card and AI has 'M'
+    const scaryCards: CardLetter[] = ['Z', 'O', 'N', 'A', 'Y', 'E', 'K', 'V', 'L'];
+    const hasMirror = ai.hand.includes('M');
+
+    if (hasMirror && scaryCards.includes(pendingCard)) {
+      return { type: 'RESOLVE_SELECTION', selectedCards: [], useCounter: true };
+    }
+
+    // Otherwise decline
+    return { type: 'RESOLVE_SELECTION', selectedCards: [], useCounter: false };
+  }
+
+  if (selectionState.type === 'QUEST') {
+    // AI logic for Quest: Just return 2 least valuable cards
+    const ai = gameState.player2;
+    const hand = selectionState.cards || ai.hand;
+    const sorted = [...hand].sort((a, b) => (valueMap[a] || 0) - (valueMap[b] || 0));
+    const toReturn = sorted.slice(0, 2);
+    return { type: 'RESOLVE_SELECTION', selectedCards: toReturn as CardLetter[] };
+  }
+
+  return null;
+}
+
+const valueMap: Partial<Record<CardLetter, number>> = {
+  'Z': 100, 'O': 90, 'I': 85, 'U': 80,
+  'A': 70, 'N': 65, 'D': 60, 'H': 55,
+  'P': 50, 'B': 50, 'K': 45, 'E': 45,
+  'C': 40, 'M': 40, 'L': 35, 'V': 35,
+  'G': 30, 'F': 30, 'S': 25, 'R': 25,
+  'Q': 20, 'T': 20, 'W': 15, 'X': 10,
+  'J': 95, 'Y': 30,
+};
 
 /**
  * Delay AI decision by a random time to make it feel more natural
