@@ -294,10 +294,31 @@ function useEffectCard(state: GameState, playerId: 'player1' | 'player2', card: 
 
   newState = addLog(newState, `${CARD_DEFINITIONS[card].name}(${card})を使用${card === 'J' ? ` → ${jokerAs}として` : ''}`);
 
-  // Apply card-specific effect
+  // 1. First check for Counter (Mirror - M) in opponent's hand BEFORE applying the effect
+  if (opponent.hand.includes('M') && resolvedCard !== 'M' && state.currentPlayer === playerId) {
+    // Return early with selectionState. 
+    // The actual effect (applyCardEffect) will only happen after the counter is resolved in handleSelection.
+    return {
+      ...newState,
+      selectionState: {
+        type: 'COUNTER',
+        playerId: opponentId,
+        pendingAction: {
+          type: 'USE_EFFECT_CARD',
+          playerId,
+          card,
+          resolvedCard
+        }
+      }
+    };
+  }
+
+  // 2. If no counter, apply card-specific effect now
   const beforeOppLife = newState[opponentId].life;
   const beforeSelfLife = newState[playerId].life;
+
   newState = applyCardEffect(newState, playerId, opponentId, resolvedCard);
+
   const afterOppLife = newState[opponentId].life;
   const afterSelfLife = newState[playerId].life;
 
@@ -312,22 +333,9 @@ function useEffectCard(state: GameState, playerId: 'player1' | 'player2', card: 
     newState = addLog(newState, `  → 自分LP ${beforeSelfLife} → ${afterSelfLife} (+${afterSelfLife - beforeSelfLife}回復)`);
   }
 
-  // Check for Counter (Mirror - M) after effect resolution (or before?)
-  // User asked for Mirror to be used as a counter. 
-  // Let's implement a check for Mirror in opponent's hand.
-  if (opponent.hand.includes('M') && resolvedCard !== 'M' && state.currentPlayer === playerId) {
-    return {
-      ...newState,
-      selectionState: {
-        type: 'COUNTER',
-        playerId: opponentId,
-        pendingAction: { type: 'USE_EFFECT_CARD', playerId, card, resolvedCard } // Store context
-      }
-    };
-  }
-
   return newState;
 }
+
 
 // --- Apply individual card effects ---
 function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', opponentId: 'player1' | 'player2', card: CardLetter): GameState {
@@ -697,13 +705,14 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
 }
 
 // --- ResolveSelection logic ---
-function resolveSelection(state: GameState, selectedCards: CardLetter[], useCounter?: boolean): GameState {
+// --- ResolveSelection logic ---
+export function resolveSelection(state: GameState, selectedCards: CardLetter[], useCounter?: boolean): GameState {
   if (!state.selectionState) return state;
   const { type, playerId, pendingAction } = state.selectionState;
 
   if (type === 'QUEST') {
     const player = state[playerId];
-    // Return selected cards to bottom of deck
+    // Return selected cards (2 cards) to bottom of deck
     const newHand = player.hand.filter(c => !selectedCards.includes(c));
     const newDeck = [...player.deck, ...selectedCards];
     return {
@@ -713,38 +722,61 @@ function resolveSelection(state: GameState, selectedCards: CardLetter[], useCoun
     };
   }
 
-  if (type === 'COUNTER') {
-    const opponentId = playerId; // Countering player
-    const originalPlayerId = pendingAction.playerId;
-    const opponent = state[opponentId];
+  if (type === 'COUNTER' && pendingAction) {
+    const counterPlayerId = playerId;
+    const originalCasterId = pendingAction.playerId as ('player1' | 'player2');
+    const originalReceiverId = originalCasterId === 'player1' ? 'player2' : 'player1';
+    const counterPlayer = state[counterPlayerId];
 
-    if (useCounter && opponent.hand.includes('M')) {
+    if (useCounter && counterPlayer.hand.includes('M')) {
       // Consume Mirror (M)
-      const newHand = [...opponent.hand];
+      const newHand = [...counterPlayer.hand];
       newHand.splice(newHand.indexOf('M'), 1);
-      const newGraveyard = [...opponent.graveyard, 'M' as CardLetter];
+      const newGraveyard = [...counterPlayer.graveyard, 'M' as CardLetter];
+
       let newState: GameState = {
         ...state,
         selectionState: null,
-        [opponentId]: { ...opponent, hand: newHand, graveyard: newGraveyard, cost: Math.max(0, opponent.cost - 1) },
+        [counterPlayerId]: {
+          ...counterPlayer,
+          hand: newHand,
+          graveyard: newGraveyard,
+          cost: Math.max(0, counterPlayer.cost - 1)
+        },
       };
+
       newState = addLog(newState, `Mirror! ${pendingAction.resolvedCard}を跳ね返す`);
       // Apply the same effect back to the original caster
-      return applyCardEffect(newState, opponentId, originalPlayerId, pendingAction.resolvedCard);
+      return applyCardEffect(newState, counterPlayerId, originalCasterId, pendingAction.resolvedCard);
     }
 
-    // No counter — just resolve original effect (actually it's already resolved in useEffectCard, 
-    // but useEffectCard's return was intercepted by selectionState. 
-    // Wait, the previous useEffectCard implementation ALREADY applied the effect before setting selectionState.
-    // So if no counter, we just clear selectionState.
-    return { ...state, selectionState: null };
+    // No counter — resolve original pending effect
+    const beforeOppLife = state[originalReceiverId].life;
+    const beforeSelfLife = state[originalCasterId].life;
+
+    let newState = applyCardEffect(state, originalCasterId, originalReceiverId, pendingAction.resolvedCard);
+
+    const afterOppLife = newState[originalReceiverId].life;
+    const afterSelfLife = newState[originalCasterId].life;
+
+    if (afterOppLife !== beforeOppLife) {
+      newState = addLog(newState, `  → 相手LP ${beforeOppLife} → ${afterOppLife} (${beforeOppLife - afterOppLife}ダメージ)`);
+    }
+    if (afterSelfLife !== beforeSelfLife && afterSelfLife < beforeSelfLife) {
+      newState = addLog(newState, `  → 自分LP ${beforeSelfLife} → ${afterSelfLife} (${beforeSelfLife - afterSelfLife}自傷)`);
+    }
+    if (afterSelfLife > beforeSelfLife) {
+      newState = addLog(newState, `  → 自分LP ${beforeSelfLife} → ${afterSelfLife} (+${afterSelfLife - beforeSelfLife}回復)`);
+    }
+
+    return { ...newState, selectionState: null };
   }
 
   return state;
 }
 
 // --- Attack with common cards ---
-function attackWithCommon(state: GameState, attackerPlayerId: 'player1' | 'player2', attackerCardId: string, targetCardId?: string): GameState {
+export function attackWithCommon(state: GameState, attackerPlayerId: 'player1' | 'player2', attackerCardId: string, targetCardId?: string): GameState {
   const attacker = state[attackerPlayerId];
   const opponentId = attackerPlayerId === 'player1' ? 'player2' : 'player1';
   const opponent = state[opponentId];
@@ -779,7 +811,7 @@ function attackWithCommon(state: GameState, attackerPlayerId: 'player1' | 'playe
 }
 
 // --- Attack all common cards (1 per turn) ---
-function attackAll(state: GameState, playerId: 'player1' | 'player2'): GameState {
+export function attackAll(state: GameState, playerId: 'player1' | 'player2'): GameState {
   const player = state[playerId];
   const opponentId = playerId === 'player1' ? 'player2' : 'player1';
   const opponent = state[opponentId];
@@ -840,7 +872,7 @@ function attackAll(state: GameState, playerId: 'player1' | 'player2'): GameState
 }
 
 // --- End turn ---
-function endTurn(state: GameState): GameState {
+export function endTurn(state: GameState): GameState {
   const currentPlayer = state.currentPlayer;
   const nextPlayer = currentPlayer === 'player1' ? 'player2' : 'player1';
   const nextTurn = currentPlayer === 'player2' ? state.turn + 1 : state.turn;
