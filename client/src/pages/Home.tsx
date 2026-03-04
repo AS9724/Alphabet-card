@@ -11,13 +11,30 @@ import { getTrophies } from '@/lib/trophyStore';
 
 export default function Home() {
   const [, setLocation] = useLocation();
+  const [showTrophies, setShowTrophies] = React.useState(false);
   const trophies = getTrophies();
   const earnedCount = trophies.filter(t => t.earned).length;
 
   return (
     <div className="min-h-screen overflow-y-auto bg-[#fcfcfc] text-[#1a1a1a] font-sans">
       {/* ── Hero Section ── */}
-      <header className="bg-black text-white py-12 px-6 text-center">
+      <header className="bg-black text-white py-12 px-6 text-center relative overflow-hidden">
+        {/* Trophy Button (Top Right) */}
+        <button
+          onClick={() => setShowTrophies(true)}
+          className="absolute top-4 right-4 bg-white/10 hover:bg-white/20 border border-white/20 p-2 rounded-full transition-all flex items-center gap-2 group"
+        >
+          <span className="text-xl">🏆</span>
+          {earnedCount > 0 && (
+            <span className="bg-yellow-400 text-black text-[10px] font-black px-1.5 py-0.5 rounded-full -ml-1">
+              {earnedCount}
+            </span>
+          )}
+          <span className="max-w-0 overflow-hidden group-hover:max-w-xs transition-all duration-300 text-[10px] font-black uppercase tracking-widest whitespace-nowrap">
+            Trophies
+          </span>
+        </button>
+
         <h1 className="text-4xl md:text-6xl font-black tracking-tighter mb-4">
           ALPHABET <span className="text-gray-400">CARD GAME</span>
         </h1>
@@ -31,39 +48,9 @@ export default function Home() {
         >
           GAME START
         </button>
-        {earnedCount > 0 && (
-          <div className="mt-6 flex justify-center gap-2">
-            <div className="bg-yellow-400/20 border border-yellow-400/50 px-4 py-1 rounded-full flex items-center gap-2">
-              <span className="text-xl">🏆</span>
-              <span className="text-sm font-black text-yellow-500 uppercase tracking-tighter">
-                {earnedCount} / {trophies.length} TROPHIES COLLECTED
-              </span>
-            </div>
-          </div>
-        )}
       </header>
 
       <main className="max-w-4xl mx-auto px-6 py-12">
-        {/* ── Trophy Gallery ── */}
-        <section className="mb-16">
-          <h2 className="text-2xl font-black border-b-4 border-black pb-2 mb-6 flex items-center gap-3">
-            <span className="text-3xl">🏆</span> TROPHY GALLERY
-          </h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-            {trophies.map(t => (
-              <div
-                key={t.id}
-                className={`p-4 border-2 rounded-xl transition-all ${t.earned ? 'border-yellow-400 bg-yellow-50' : 'border-gray-200 bg-gray-50 opacity-40'}`}
-              >
-                <div className="text-2xl mb-2">{t.earned ? '⭐' : '🔒'}</div>
-                <div className="text-xs font-black uppercase mb-1 leading-tight">{t.name}</div>
-                <p className="text-[10px] text-gray-500 leading-tight font-bold">{t.description}</p>
-                {t.earnedDate && <div className="text-[8px] text-yellow-700 mt-2 font-black">{t.earnedDate}</div>}
-              </div>
-            ))}
-          </div>
-        </section>
-
         {/* ── Basic Rules ── */}
         <section className="mb-16">
           <h2 className="text-2xl font-black border-b-4 border-black pb-2 mb-6">BASIC RULES</h2>
@@ -155,6 +142,56 @@ export default function Home() {
       <footer className="bg-zinc-100 py-8 text-center text-[10px] font-bold text-gray-400 border-t border-zinc-200 uppercase tracking-widest">
         Alphabet Card Game Engine v1.0 | Pure Strategy Battle
       </footer>
+
+      {/* ── Trophy Modal ── */}
+      {showTrophies && (
+        <div className="modal-overlay z-50 p-6 flex items-center justify-center">
+          <div className="bg-white w-full max-w-4xl max-h-[90vh] rounded-3xl overflow-hidden shadow-2xl border-4 border-black flex flex-col">
+            <header className="bg-black text-white p-6 flex justify-between items-center">
+              <div>
+                <h2 className="text-2xl font-black italic tracking-tighter">TROPHY GALLERY</h2>
+                <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mt-1">
+                  {earnedCount} / {trophies.length} Trophies Earned
+                </div>
+              </div>
+              <button
+                onClick={() => setShowTrophies(false)}
+                className="bg-white/10 hover:bg-white/20 p-2 rounded-full transition-colors"
+              >
+                <span className="text-xl">✕</span>
+              </button>
+            </header>
+
+            <div className="p-6 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 bg-[#f9f9f9]">
+              {trophies.map(t => (
+                <div
+                  key={t.id}
+                  className={`p-4 border-2 rounded-xl transition-all ${t.earned ? 'border-yellow-400 bg-white shadow-md' : 'border-gray-200 bg-gray-100/50 opacity-40'}`}
+                >
+                  <div className="text-3xl mb-3">{t.earned ? '⭐' : '🔒'}</div>
+                  <div className="text-xs font-black uppercase mb-1 leading-tight tracking-tighter">{t.name}</div>
+                  <p className="text-[10px] text-gray-500 leading-tight font-bold">{t.description}</p>
+                  {t.earned && t.earnedDate && (
+                    <div className="text-[8px] text-yellow-700 mt-3 font-black bg-yellow-400/10 py-1 px-2 rounded-full inline-block">
+                      {t.earnedDate}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <footer className="p-4 border-t-2 border-black text-center bg-white">
+              <button
+                onClick={() => setShowTrophies(false)}
+                className="game-btn bg-black text-white px-8 py-2 text-sm"
+              >
+                CLOSE
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+
