@@ -2,6 +2,7 @@ import React from 'react';
 import { useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { CARD_DEFINITIONS, GAME_CONSTANTS } from '@/lib/gameTypes';
+import { getTrophies } from '@/lib/trophyStore';
 
 /**
  * Home Page
@@ -10,6 +11,8 @@ import { CARD_DEFINITIONS, GAME_CONSTANTS } from '@/lib/gameTypes';
 
 export default function Home() {
   const [, setLocation] = useLocation();
+  const trophies = getTrophies();
+  const earnedCount = trophies.filter(t => t.earned).length;
 
   return (
     <div className="min-h-screen overflow-y-auto bg-[#fcfcfc] text-[#1a1a1a] font-sans">
@@ -28,9 +31,39 @@ export default function Home() {
         >
           GAME START
         </button>
+        {earnedCount > 0 && (
+          <div className="mt-6 flex justify-center gap-2">
+            <div className="bg-yellow-400/20 border border-yellow-400/50 px-4 py-1 rounded-full flex items-center gap-2">
+              <span className="text-xl">🏆</span>
+              <span className="text-sm font-black text-yellow-500 uppercase tracking-tighter">
+                {earnedCount} / {trophies.length} TROPHIES COLLECTED
+              </span>
+            </div>
+          </div>
+        )}
       </header>
 
       <main className="max-w-4xl mx-auto px-6 py-12">
+        {/* ── Trophy Gallery ── */}
+        <section className="mb-16">
+          <h2 className="text-2xl font-black border-b-4 border-black pb-2 mb-6 flex items-center gap-3">
+            <span className="text-3xl">🏆</span> TROPHY GALLERY
+          </h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+            {trophies.map(t => (
+              <div
+                key={t.id}
+                className={`p-4 border-2 rounded-xl transition-all ${t.earned ? 'border-yellow-400 bg-yellow-50' : 'border-gray-200 bg-gray-50 opacity-40'}`}
+              >
+                <div className="text-2xl mb-2">{t.earned ? '⭐' : '🔒'}</div>
+                <div className="text-xs font-black uppercase mb-1 leading-tight">{t.name}</div>
+                <p className="text-[10px] text-gray-500 leading-tight font-bold">{t.description}</p>
+                {t.earnedDate && <div className="text-[8px] text-yellow-700 mt-2 font-black">{t.earnedDate}</div>}
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* ── Basic Rules ── */}
         <section className="mb-16">
           <h2 className="text-2xl font-black border-b-4 border-black pb-2 mb-6">BASIC RULES</h2>

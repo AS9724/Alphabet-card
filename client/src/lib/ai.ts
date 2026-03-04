@@ -36,10 +36,10 @@ export function getAITurnActions(gameState: GameState): GameAction[] {
 
     for (const card of damageCards) {
       if (card === 'Z' && state[aiId].zeroUsed) continue;
-      const cost = card === 'Y' ? 2 : 1; // Y is not damage card here but keeping logic
-      if (tempCost >= 1) {
+      const cost = CARD_DEFINITIONS[card]?.cost || 1;
+      if (tempCost >= cost) {
         total += getEstimatedDamage(card, state[opponentId].life);
-        tempCost -= 1;
+        tempCost -= cost;
       }
     }
     return total;
@@ -108,7 +108,7 @@ export function getAITurnActions(gameState: GameState): GameAction[] {
 }
 
 function simulateEffectUsage(state: GameState, playerId: 'player1' | 'player2', card: CardLetter): GameState {
-  const cost = card === 'Y' ? 2 : 1;
+  const cost = CARD_DEFINITIONS[card]?.cost || 1;
   return {
     ...state,
     [playerId]: {
@@ -124,7 +124,7 @@ function simulateEffectUsage(state: GameState, playerId: 'player1' | 'player2', 
 function canUseEffectSimulated(state: GameState, playerId: 'player1' | 'player2', card: CardLetter): boolean {
   const player = state[playerId];
   if (!player.canPlayCards) return false;
-  const costNeeded = card === 'Y' ? 2 : 1;
+  const costNeeded = CARD_DEFINITIONS[card]?.cost || 1;
   if (player.cost < costNeeded) return false;
   if (card === 'Z' && player.zeroUsed) return false;
   return true;

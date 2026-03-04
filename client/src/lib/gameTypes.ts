@@ -84,6 +84,17 @@ export interface GameState {
     cards?: CardLetter[]; // Current hand or drawn cards to select from
     pendingAction?: any;   // Action to resolve after selection
   } | null;
+  matchStats: {
+    player1: PlayerMatchStats;
+    player2: PlayerMatchStats;
+  };
+  earnedTrophies: any[]; // Trophy[] from trophyStore
+}
+
+export interface PlayerMatchStats {
+  summonsUsed: number;
+  effectsUsed: number;
+  minLife: number;
 }
 
 // Game Log
@@ -148,8 +159,8 @@ export const CARD_DEFINITIONS: Record<CardLetter, Card> = {
   I: {
     letter: 'I',
     name: 'Infinity',
-    description: '場を最大5枚までコモンカードで埋める。このターン直接攻撃不可。',
-    cost: 1,
+    description: '場を最大5枚までコモンカードで埋める。このターン直接攻撃不可。コストを2消費。',
+    cost: 2,
   },
   J: {
     letter: 'J',
@@ -250,8 +261,8 @@ export const CARD_DEFINITIONS: Record<CardLetter, Card> = {
   Z: {
     letter: 'Z',
     name: 'Zero',
-    description: '相手のライフを半分にする（ゲーム中1回のみ）。',
-    cost: 1,
+    description: '相手のLPを半分削る。1度しか使えない。コストを2消費。',
+    cost: 2,
   },
 };
 
@@ -328,5 +339,10 @@ export function createInitialGameState(): GameState {
     selectedCard: null,
     selectedTarget: null,
     selectionState: null,
+    matchStats: {
+      player1: { summonsUsed: 0, effectsUsed: 0, minLife: GAME_CONSTANTS.INITIAL_LIFE },
+      player2: { summonsUsed: 0, effectsUsed: 0, minLife: GAME_CONSTANTS.INITIAL_LIFE },
+    },
+    earnedTrophies: [],
   };
 }

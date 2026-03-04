@@ -13,6 +13,7 @@ import {
   CARD_DEFINITIONS,
   createInitialGameState,
 } from './gameTypes';
+import { checkAchievements } from './trophyStore';
 
 // Game Actions
 export type GameAction =
@@ -138,31 +139,43 @@ function checkLifeCondition(state: GameState, playerId: 'player1' | 'player2'): 
         log: [...state.log, {
           turn: state.turn,
           player: playerId,
-          action: `Undead発動！ライフ500で復活！`,
+          action: `Undead発動！LPが500に設定された`,
           timestamp: Date.now(),
         }],
       };
     }
     const winner = playerId === 'player1' ? 'player2-win' : 'player1-win';
-    return { ...state, status: winner as GameState['status'] };
+    let newState = { ...state, status: winner as GameState['status'] };
+    newState = handleGameEnd(newState, playerId === 'player1' ? 'player2' : 'player1');
+    return newState;
   }
   return state;
 }
 
+// --- Winning check and trophy trigger ---
+function handleGameEnd(state: GameState, winnerId: 'player1' | 'player2'): GameState {
+  // Check for trophies
+  const earned = checkAchievements(state, winnerId);
+  return {
+    ...state,
+    earnedTrophies: earned,
+  };
+}
+
 // --- Apply damage with Protect/Block consideration ---
 function applyDamage(state: GameState, targetPlayerId: 'player1' | 'player2', damage: number, isAttack: boolean): GameState {
-  const target = state[targetPlayerId];
+  const targetPlayer = state[targetPlayerId];
   let actualDamage = damage;
 
   // Check Block (negates one attack)
   if (isAttack) {
-    const blockIdx = target.appliedEffects.findIndex(e => e.card === 'B');
+    const blockIdx = targetPlayer.appliedEffects.findIndex(e => e.card === 'B');
     if (blockIdx !== -1) {
-      const newEffects = target.appliedEffects.filter((_, i) => i !== blockIdx);
+      const newEffects = targetPlayer.appliedEffects.filter((_, i) => i !== blockIdx);
       return {
         ...state,
         [targetPlayerId]: {
-          ...target,
+          ...targetPlayer,
           appliedEffects: newEffects,
         },
         log: [...state.log, {
@@ -176,21 +189,36 @@ function applyDamage(state: GameState, targetPlayerId: 'player1' | 'player2', da
   }
 
   // Check Protect (halve damage)
-  const protectIdx = target.appliedEffects.findIndex(e => e.card === 'P');
+  const protectIdx = targetPlayer.appliedEffects.findIndex(e => e.card === 'P');
   if (protectIdx !== -1) {
     actualDamage = Math.floor(actualDamage / 2);
   }
 
-  const newLife = Math.max(0, target.life - actualDamage);
+  const newLife = Math.max(0, targetPlayer.life - actualDamage);
+  const targetId = targetPlayerId;
+
   let newState: GameState = {
     ...state,
-    [targetPlayerId]: {
-      ...target,
+    [targetId]: {
+      ...targetPlayer,
       life: newLife,
     },
+    matchStats: {
+      ...state.matchStats,
+      [targetId]: {
+        ...state.matchStats[targetId],
+        minLife: Math.min(state.matchStats[targetId].minLife, newLife),
+      }
+    }
   };
 
-  newState = checkLifeCondition(newState, targetPlayerId);
+  // Check if someone won
+  if (newLife <= 0) {
+    const winner = targetPlayerId === 'player1' ? 'player2-win' : 'player1-win';
+    newState.status = winner as GameState['status'];
+    newState = handleGameEnd(newState, targetPlayerId === 'player1' ? 'player2' : 'player1');
+  }
+
   return newState;
 }
 
@@ -231,6 +259,13 @@ function summonCommonCard(state: GameState, playerId: 'player1' | 'player2', car
       card,
       timestamp: Date.now(),
     }],
+    matchStats: {
+      ...state.matchStats,
+      [playerId]: {
+        ...state.matchStats[playerId],
+        summonsUsed: state.matchStats[playerId].summonsUsed + 1,
+      }
+    }
   };
 }
 
@@ -243,9 +278,9 @@ function useEffectCard(state: GameState, playerId: 'player1' | 'player2', card: 
   if (!player.hand.includes(card)) return state;
   if (!player.canPlayCards) return state;
 
-  // Check cost (Y costs 2, others cost 1)
+  // Check cost (dynamic from CARD_DEFINITIONS)
   const effectCard = card;
-  const costNeeded = effectCard === 'Y' ? 2 : 1;
+  const costNeeded = CARD_DEFINITIONS[effectCard]?.cost || 1;
   if (player.cost < costNeeded) return state;
 
   // Z: check player-specific once-per-game limit
@@ -265,9 +300,16 @@ function useEffectCard(state: GameState, playerId: 'player1' | 'player2', card: 
       graveyard: newGraveyard,
       cost: player.cost - costNeeded,
       effectCardsUsedThisTurn: player.effectCardsUsedThisTurn + 1,
-      cardsPlayedThisTurn: [...player.cardsPlayedThisTurn, card],
       lastPlayedEffect: card,
+      cardsPlayedThisTurn: [...(player.cardsPlayedThisTurn || []), card],
     },
+    matchStats: {
+      ...state.matchStats,
+      [playerId]: {
+        ...state.matchStats[playerId],
+        effectsUsed: state.matchStats[playerId].effectsUsed + 1,
+      }
+    }
   };
 
   newState = addLog(newState, `${CARD_DEFINITIONS[card].name}(${card})を使用`);

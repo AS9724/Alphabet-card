@@ -616,6 +616,22 @@ export default function Game() {
               <div className="gameover-stat"><span>ターン</span><span>{gameState.turn}</span></div>
               <div className="gameover-stat"><span>あなた</span><span>{player.life} LP</span></div>
               <div className="gameover-stat"><span>AI</span><span>{opponent.life} LP</span></div>
+
+              {gameState.earnedTrophies.length > 0 && (
+                <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                  <div className="text-xs font-black text-yellow-700 uppercase mb-2 tracking-widest flex items-center gap-2">
+                    <span className="text-lg">🏆</span> 新しいトロフィーを獲得！
+                  </div>
+                  <div className="space-y-1">
+                    {gameState.earnedTrophies.map(t => (
+                      <div key={t.id} className="text-sm font-bold flex items-center gap-2">
+                        <span className="text-yellow-600">★</span> {t.name}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <button onClick={handleReset} className="gameover-btn gameover-btn--play">もう一度</button>
               <button onClick={() => setLocation('/')} className="gameover-btn gameover-btn--home">ホーム</button>
               <button onClick={() => { setViewingBoard(true); setShowLog(true); }} className="gameover-btn bg-gray-200 text-black hover:bg-gray-300 mt-2">
