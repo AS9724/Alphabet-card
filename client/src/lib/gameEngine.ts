@@ -17,7 +17,7 @@ import {
 // Game Actions
 export type GameAction =
   | { type: 'DRAW_CARDS'; playerId: 'player1' | 'player2'; count: number }
-  | { type: 'USE_EFFECT_CARD'; playerId: 'player1' | 'player2'; card: CardLetter; jokerAs?: CardLetter }
+  | { type: 'USE_EFFECT_CARD'; playerId: 'player1' | 'player2'; card: CardLetter }
   | { type: 'SUMMON_COMMON_CARD'; playerId: 'player1' | 'player2'; card: CardLetter }
   | { type: 'ATTACK_WITH_COMMON'; attackerPlayerId: 'player1' | 'player2'; attackerCardId: string; targetCardId?: string }
   | { type: 'ATTACK_ALL'; playerId: 'player1' | 'player2' }
@@ -37,7 +37,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'DRAW_CARDS':
       return drawCards(state, action.playerId, action.count);
     case 'USE_EFFECT_CARD':
-      return useEffectCard(state, action.playerId, action.card, action.jokerAs);
+      return useEffectCard(state, action.playerId, action.card);
     case 'SUMMON_COMMON_CARD':
       return summonCommonCard(state, action.playerId, action.card);
     case 'ATTACK_WITH_COMMON':
@@ -250,18 +250,16 @@ function summonCommonCard(state: GameState, playerId: 'player1' | 'player2', car
 }
 
 // --- Use effect card (the core A-Z logic) ---
-function useEffectCard(state: GameState, playerId: 'player1' | 'player2', card: CardLetter, jokerAs?: CardLetter): GameState {
+function useEffectCard(state: GameState, playerId: 'player1' | 'player2', card: CardLetter): GameState {
   const player = state[playerId];
   const opponentId = playerId === 'player1' ? 'player2' : 'player1';
-  const opponent = state[opponentId];
 
   // Validate basic conditions
   if (!player.hand.includes(card)) return state;
   if (!player.canPlayCards) return state;
-  if (player.effectCardsUsedThisTurn >= GAME_CONSTANTS.MAX_EFFECT_CARDS_PER_TURN) return state;
 
   // Check cost (Y costs 2, others cost 1)
-  const effectCard = jokerAs || card;
+  const effectCard = card;
   const costNeeded = effectCard === 'Y' ? 2 : 1;
   if (player.cost < costNeeded) return state;
 
@@ -282,42 +280,18 @@ function useEffectCard(state: GameState, playerId: 'player1' | 'player2', card: 
       graveyard: newGraveyard,
       cost: player.cost - costNeeded,
       effectCardsUsedThisTurn: player.effectCardsUsedThisTurn + 1,
+      cardsPlayedThisTurn: [...player.cardsPlayedThisTurn, card],
+      lastPlayedEffect: card,
     },
   };
 
-  // If Joker, resolve as the chosen card
-  const resolvedCard = card === 'J' ? (jokerAs || card) : card;
-  if (card === 'J' && !jokerAs) {
-    // J without a target — no-op
-    return addLog(newState, `🃏 Joker使用 — 効果なし（対象未選択）`);
-  }
+  newState = addLog(newState, `${CARD_DEFINITIONS[card].name}(${card})を使用`);
 
-  newState = addLog(newState, `${CARD_DEFINITIONS[card].name}(${card})を使用${card === 'J' ? ` → ${jokerAs}として` : ''}`);
-
-  // 1. First check for Counter (Mirror - M) in opponent's hand BEFORE applying the effect
-  if (opponent.hand.includes('M') && resolvedCard !== 'M' && state.currentPlayer === playerId) {
-    // Return early with selectionState. 
-    // The actual effect (applyCardEffect) will only happen after the counter is resolved in handleSelection.
-    return {
-      ...newState,
-      selectionState: {
-        type: 'COUNTER',
-        playerId: opponentId,
-        pendingAction: {
-          type: 'USE_EFFECT_CARD',
-          playerId,
-          card,
-          resolvedCard
-        }
-      }
-    };
-  }
-
-  // 2. If no counter, apply card-specific effect now
+  // Apply card-specific effect now
   const beforeOppLife = newState[opponentId].life;
   const beforeSelfLife = newState[playerId].life;
 
-  newState = applyCardEffect(newState, playerId, opponentId, resolvedCard);
+  newState = applyCardEffect(newState, playerId, opponentId, card);
 
   const afterOppLife = newState[opponentId].life;
   const afterSelfLife = newState[playerId].life;
@@ -358,10 +332,8 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
     }
 
     case 'C': { // Copy — Copy opponent's last used effect
-      const lastOpponentEffect = opponent.graveyard.length > 0
-        ? opponent.graveyard[opponent.graveyard.length - 1]
-        : null;
-      if (lastOpponentEffect && lastOpponentEffect !== 'J') {
+      const lastOpponentEffect = opponent.lastPlayedEffect;
+      if (lastOpponentEffect && lastOpponentEffect !== 'J' && lastOpponentEffect !== 'C') {
         // Z copy check: can only copy Z if caster hasn't used their own Z yet
         if (lastOpponentEffect === 'Z' && caster.zeroUsed) {
           return addLog(state, `❌ Copy失敗：Zeroは既に使用済み`);
@@ -398,6 +370,15 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
 
     case 'F': { // Force — Return opponent's common card to deck
       if (opponent.commonCards.length > 0) {
+        // Check Guard
+        const guardIdx = opponent.appliedEffects.findIndex(e => e.card === 'G');
+        if (guardIdx !== -1) {
+          const newEffects = opponent.appliedEffects.filter((_, i) => i !== guardIdx);
+          return addLog({
+            ...state,
+            [opponentId]: { ...opponent, appliedEffects: newEffects },
+          }, `Guard発動！Forceを防いだ`);
+        }
         const randomIdx = Math.floor(Math.random() * opponent.commonCards.length);
         const newCommonCards = opponent.commonCards.filter((_, i) => i !== randomIdx);
         const newDeck = [...opponent.deck];
@@ -454,8 +435,14 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
       };
     }
 
-    case 'J': { // Joker — Already handled in useEffectCard
-      return state;
+    case 'J': { // Joker — Select any card to add to hand
+      return {
+        ...state,
+        selectionState: {
+          type: 'JOKER_SELECT',
+          playerId: casterId,
+        }
+      };
     }
 
     case 'K': { // Knockout — Destroy opponent's common card
@@ -494,16 +481,19 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
       };
     }
 
-    case 'M': { // Mirror — Reflect opponent's last effect back to them
-      const lastEffect = opponent.graveyard.length > 0
-        ? opponent.graveyard[opponent.graveyard.length - 1]
-        : null;
-      if (lastEffect && lastEffect !== 'M') {
-        const loggedState = addLog(state, `Mirror → ${lastEffect}を相手に跳ね返す`);
-        // Apply effect with swapped caster/opponent, targeting the original caster (now opponent)
-        return applyCardEffect(loggedState, casterId, opponentId, lastEffect);
+    case 'M': { // Mirror — Select 1 card used by opponent last turn and add to hand, gain 1 cost
+      const lastTurnCards = opponent.cardsPlayedLastTurn;
+      if (lastTurnCards.length > 0) {
+        return {
+          ...addLog(state, `Mirror発動条件クリア → カード選択へ`),
+          selectionState: {
+            type: 'MIRROR_SELECT',
+            playerId: casterId,
+            cards: lastTurnCards,
+          }
+        };
       }
-      return addLog(state, `Mirror失敗：跳ね返す効果なし`);
+      return addLog(state, `Mirror失敗：対象となるカードがありません`);
     }
 
     case 'N': { // Negative — 1500 to opponent, 500 to self
@@ -553,11 +543,22 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
     }
 
     case 'R': { // Recall — Return 1 effect card from own graveyard to hand
-      const casterGraveyard = state[casterId].graveyard;
+      const casterGraveyard = [...state[casterId].graveyard];
+      // Exclude the 'R' that was just played this turn. It's the last 'R' in the graveyard.
+      const lastRIndex = casterGraveyard.lastIndexOf('R');
+      if (lastRIndex !== -1) {
+        casterGraveyard.splice(lastRIndex, 1);
+      }
+
       if (casterGraveyard.length > 0) {
         const randomIdx = Math.floor(Math.random() * casterGraveyard.length);
         const recalledCard = casterGraveyard[randomIdx];
-        const newGraveyard = casterGraveyard.filter((_, i) => i !== randomIdx);
+
+        // Remove from actual graveyard
+        const actualGraveyard = state[casterId].graveyard;
+        const removeIdx = actualGraveyard.lastIndexOf(recalledCard);
+        const newGraveyard = actualGraveyard.filter((_, i) => i !== removeIdx);
+
         const newHand = [...state[casterId].hand, recalledCard];
         return addLog({
           ...state,
@@ -568,7 +569,7 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
           },
         }, `墓地から${recalledCard}を手札に戻した`);
       }
-      return state;
+      return addLog(state, `Recall失敗：対象となるカードがありません`);
     }
 
     case 'S': { // Steal — Take 1 effect card from opponent's graveyard
@@ -668,19 +669,37 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
     }
 
     case 'Y': { // Yellow — Send ALL cards on field to graveyard (extra cost already deducted)
+      let casterCommonCards = [];
+      let casterGraveyardAppends = caster.commonCards.map(() => 'Uni');
+      let newCasterEffects = caster.appliedEffects.filter(e => e.card === 'U');
+      const casterGIdx = caster.appliedEffects.findIndex(e => e.card === 'G');
+      if (casterGIdx !== -1 && caster.commonCards.length > 0) {
+        casterCommonCards.push(caster.commonCards[0]);
+        casterGraveyardAppends.pop(); // one less died
+      }
+
+      let oppCommonCards = [];
+      let oppGraveyardAppends = opponent.commonCards.map(() => 'Uni');
+      let newOppEffects = opponent.appliedEffects.filter(e => e.card === 'U');
+      const oppGIdx = opponent.appliedEffects.findIndex(e => e.card === 'G');
+      if (oppGIdx !== -1 && opponent.commonCards.length > 0) {
+        oppCommonCards.push(opponent.commonCards[0]);
+        oppGraveyardAppends.pop();
+      }
+
       return {
         ...state,
         [casterId]: {
           ...state[casterId],
-          commonCards: [],
-          commonGraveyard: [...state[casterId].commonGraveyard, ...state[casterId].commonCards.map(() => 'Uni')],
-          appliedEffects: state[casterId].appliedEffects.filter(e => e.card === 'U'), // Keep Undead
+          commonCards: casterCommonCards,
+          commonGraveyard: [...caster.commonGraveyard, ...casterGraveyardAppends],
+          appliedEffects: newCasterEffects,
         },
         [opponentId]: {
           ...opponent,
-          commonCards: [],
-          commonGraveyard: [...opponent.commonGraveyard, ...opponent.commonCards.map(() => 'Uni')],
-          appliedEffects: opponent.appliedEffects.filter(e => e.card === 'U'), // Keep Undead
+          commonCards: oppCommonCards,
+          commonGraveyard: [...opponent.commonGraveyard, ...oppGraveyardAppends],
+          appliedEffects: newOppEffects,
         },
       };
     }
@@ -725,54 +744,28 @@ export function resolveSelection(state: GameState, selectedCards: CardLetter[], 
     };
   }
 
-  if (type === 'COUNTER' && pendingAction) {
-    const counterPlayerId = playerId;
-    const originalCasterId = pendingAction.playerId as ('player1' | 'player2');
-    const originalReceiverId = originalCasterId === 'player1' ? 'player2' : 'player1';
-    const counterPlayer = state[counterPlayerId];
+  if (type === 'JOKER_SELECT') {
+    const player = state[playerId];
+    const newHand = [...player.hand, selectedCards[0]];
+    return addLog({
+      ...state,
+      selectionState: null,
+      [playerId]: { ...player, hand: newHand.slice(0, GAME_CONSTANTS.MAX_HAND_SIZE) }
+    }, `Jokerの効果で ${selectedCards[0]} を手札に加えた`);
+  }
 
-    if (useCounter && counterPlayer.hand.includes('M')) {
-      // Consume Mirror (M)
-      const newHand = [...counterPlayer.hand];
-      newHand.splice(newHand.indexOf('M'), 1);
-      const newGraveyard = [...counterPlayer.graveyard, 'M' as CardLetter];
-
-      let newState: GameState = {
-        ...state,
-        selectionState: null,
-        [counterPlayerId]: {
-          ...counterPlayer,
-          hand: newHand,
-          graveyard: newGraveyard,
-          cost: Math.max(0, counterPlayer.cost - 1)
-        },
-      };
-
-      newState = addLog(newState, `Mirror! ${pendingAction.resolvedCard}を跳ね返す`);
-      // Apply the same effect back to the original caster
-      return applyCardEffect(newState, counterPlayerId, originalCasterId, pendingAction.resolvedCard);
-    }
-
-    // No counter — resolve original pending effect
-    const beforeOppLife = state[originalReceiverId].life;
-    const beforeSelfLife = state[originalCasterId].life;
-
-    let newState = applyCardEffect(state, originalCasterId, originalReceiverId, pendingAction.resolvedCard);
-
-    const afterOppLife = newState[originalReceiverId].life;
-    const afterSelfLife = newState[originalCasterId].life;
-
-    if (afterOppLife !== beforeOppLife) {
-      newState = addLog(newState, `  → 相手LP ${beforeOppLife} → ${afterOppLife} (${beforeOppLife - afterOppLife}ダメージ)`);
-    }
-    if (afterSelfLife !== beforeSelfLife && afterSelfLife < beforeSelfLife) {
-      newState = addLog(newState, `  → 自分LP ${beforeSelfLife} → ${afterSelfLife} (${beforeSelfLife - afterSelfLife}自傷)`);
-    }
-    if (afterSelfLife > beforeSelfLife) {
-      newState = addLog(newState, `  → 自分LP ${beforeSelfLife} → ${afterSelfLife} (+${afterSelfLife - beforeSelfLife}回復)`);
-    }
-
-    return { ...newState, selectionState: null };
+  if (type === 'MIRROR_SELECT') {
+    const player = state[playerId];
+    const newHand = [...player.hand, selectedCards[0]];
+    return addLog({
+      ...state,
+      selectionState: null,
+      [playerId]: {
+        ...player,
+        hand: newHand.slice(0, GAME_CONSTANTS.MAX_HAND_SIZE),
+        cost: Math.min(player.maxCost, player.cost + 1)
+      }
+    }, `Mirrorの効果で ${selectedCards[0]} を手札に加え、コストを1回復した`);
   }
 
   return state;
@@ -937,6 +930,8 @@ export function endTurn(state: GameState): GameState {
     [currentPlayer]: {
       ...state[currentPlayer],
       canDirectAttack: true,
+      cardsPlayedLastTurn: [...state[currentPlayer].cardsPlayedThisTurn],
+      cardsPlayedThisTurn: [],
     },
   };
 
@@ -968,7 +963,6 @@ export function canPlayerAct(state: GameState, playerId: 'player1' | 'player2'):
 export function canUseEffect(state: GameState, playerId: 'player1' | 'player2', card: CardLetter): boolean {
   const player = state[playerId];
   if (!player.canPlayCards) return false;
-  if (player.effectCardsUsedThisTurn >= GAME_CONSTANTS.MAX_EFFECT_CARDS_PER_TURN) return false;
   const costNeeded = card === 'Y' ? 2 : 1;
   if (player.cost < costNeeded) return false;
   if (card === 'Z' && player.zeroUsed) return false;

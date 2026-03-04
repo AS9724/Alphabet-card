@@ -163,23 +163,27 @@ function SelectionOverlay({ state, onResolve }: {
         <div className="selection-modal animate-fade-in">
           <h2>Quest: デッキに戻す2枚を選択</h2>
           <div className="selection-cards">
-            {state.cards.map((c: CardLetter, i: number) => (
-              <button
-                key={i}
-                className={`selection-card ${selected.includes(c) ? 'selection-card--active' : ''}`}
-                onClick={() => {
-                  if (selected.includes(c)) setSelected(selected.filter(x => x !== c));
-                  else if (selected.length < 2) setSelected([...selected, c]);
-                }}
-              >
-                {c}
-              </button>
-            ))}
+            {state.cards.map((c: CardLetter, i: number) => {
+              const def = CARD_DEFINITIONS[c];
+              return (
+                <button
+                  key={`${c}-${i}`}
+                  className={`selection-card flex flex-col items-center p-2 rounded border-2 ${selected.includes(c) ? 'border-black bg-gray-100' : 'border-gray-300'}`}
+                  onClick={() => {
+                    if (selected.includes(c)) setSelected(selected.filter(x => x !== c));
+                    else if (selected.length < 2) setSelected([...selected, c]);
+                  }}
+                >
+                  <div className="font-black text-2xl">{c}</div>
+                  <div className="text-xs font-bold leading-tight mt-1">{def.name}</div>
+                </button>
+              )
+            })}
           </div>
           <button
             disabled={!isReady}
             onClick={() => onResolve(selected)}
-            className="selection-submit"
+            className="selection-submit mt-4 w-full"
           >
             決定して戻す
           </button>
@@ -188,21 +192,54 @@ function SelectionOverlay({ state, onResolve }: {
     );
   }
 
-  if (state.type === 'COUNTER') {
+  if (state.type === 'JOKER_SELECT' || state.type === 'MIRROR_SELECT') {
+    const options = state.type === 'JOKER_SELECT'
+      ? (Object.keys(CARD_DEFINITIONS) as CardLetter[])
+      : (state.cards as CardLetter[]);
+
+    const isReady = selected.length === 1;
+
     return (
       <div className="modal-overlay selection-overlay">
-        <div className="counter-modal animate-pulse">
-          <div className="counter-alert">相手が {state.pendingAction.resolvedCard} を使用！</div>
-          <h2>Mirrorでカウンターしますか？</h2>
-          <p>手札の「M」を消費して効果を跳ね返します。</p>
-          <div className="counter-buttons">
-            <button onClick={() => onResolve([], true)} className="counter-btn counter-btn--yes">✦ Mirror発動</button>
-            <button onClick={() => onResolve([], false)} className="counter-btn counter-btn--no">見送る</button>
+        <div className="selection-modal selection-modal--large animate-fade-in max-w-4xl max-h-[90vh] overflow-y-auto">
+          <h2 className="text-xl font-black mb-4">
+            {state.type === 'JOKER_SELECT' ? 'Joker: 手札に加えるカードを選択' : 'Mirror: 相手が直前に使用したカードから選択'}
+          </h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-2">
+            {options.map((c: CardLetter, i: number) => {
+              const def = CARD_DEFINITIONS[c];
+              return (
+                <button
+                  key={`${c}-${i}`}
+                  className={`flex flex-col text-left p-3 rounded-xl border-2 transition-all ${selected.includes(c) ? 'border-black bg-gray-100 ring-4 ring-black/10' : 'border-gray-200 hover:border-gray-400'}`}
+                  onClick={() => {
+                    if (selected.includes(c)) setSelected([]);
+                    else setSelected([c]);
+                  }}
+                >
+                  <div className="flex justify-between items-center w-full mb-1">
+                    <span className="font-black text-xl">{c}</span>
+                    <span className="text-[10px] font-bold bg-gray-200 px-1.5 py-0.5 rounded">コスト {def.cost}</span>
+                  </div>
+                  <span className="text-sm font-bold truncate w-full">{def.name}</span>
+                  <span className="text-[10px] text-gray-500 mt-1 line-clamp-3 leading-tight">{def.description}</span>
+                </button>
+              )
+            })}
           </div>
+          <button
+            disabled={!isReady}
+            onClick={() => onResolve(selected)}
+            className="selection-submit mt-6 w-full text-lg py-3 sticky bottom-0 z-10 shadow-xl"
+          >
+            決定して手札に加える
+          </button>
         </div>
       </div>
     );
   }
+
+
 
   return null;
 }
@@ -246,6 +283,7 @@ export default function Game() {
   const [selectedCard, setSelectedCard] = useState<CardLetter | null>(null);
   const [detailCard, setDetailCard] = useState<string | null>(null);
   const [showLog, setShowLog] = useState(false);
+  const [viewingBoard, setViewingBoard] = useState(false);
   const [aiProcessing, setAiProcessing] = useState(false);
   const [effectPopupCard, setEffectPopupCard] = useState<CardLetter | null>(null);
   const [, setLocation] = useLocation();
@@ -326,6 +364,7 @@ export default function Game() {
     dispatch({ type: 'RESET_GAME' });
     setSelectedCard(null);
     setAiProcessing(false);
+    setViewingBoard(false);
   };
 
   const playerCanUseEffect = selectedCard ? (
@@ -554,9 +593,9 @@ export default function Game() {
       {detailCard && <CardDetailModal letter={detailCard} onClose={() => setDetailCard(null)} />}
 
       {/* ── Game Over ── */}
-      {gameState.status !== 'playing' && (
+      {gameState.status !== 'playing' && !viewingBoard && (
         <div className="modal-overlay">
-          <div className="gameover-modal">
+          <div className="gameover-modal relative">
             <div className={`gameover-header ${gameState.status === 'player1-win' ? 'gameover--win' : 'gameover--lose'}`}>
               <div className="gameover-title">
                 {gameState.status === 'player1-win' ? 'VICTORY' : 'DEFEAT'}
@@ -571,8 +610,23 @@ export default function Game() {
               <div className="gameover-stat"><span>AI</span><span>{opponent.life} LP</span></div>
               <button onClick={handleReset} className="gameover-btn gameover-btn--play">もう一度</button>
               <button onClick={() => setLocation('/')} className="gameover-btn gameover-btn--home">ホーム</button>
+              <button onClick={() => { setViewingBoard(true); setShowLog(true); }} className="gameover-btn bg-gray-200 text-black hover:bg-gray-300 mt-2">
+                盤面・ログを見る
+              </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ── Viewing Board Notice ── */}
+      {gameState.status !== 'playing' && viewingBoard && (
+        <div className="fixed top-20 right-4 z-50">
+          <button
+            onClick={() => setViewingBoard(false)}
+            className="bg-black text-white px-6 py-3 rounded-full font-black shadow-2xl animate-bounce hover:bg-gray-800"
+          >
+            ← 結果画面に戻る
+          </button>
         </div>
       )}
     </div>

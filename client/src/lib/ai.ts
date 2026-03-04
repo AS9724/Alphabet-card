@@ -22,9 +22,9 @@ export function getAITurnActions(gameState: GameState): GameAction[] {
   const ai = simState[aiId];
   const opponent = simState.player1;
 
-  // --- Phase 1: Use effect cards (up to 3) ---
+  // --- Phase 1: Use effect cards (limited by cost) ---
   let effectsUsed = 0;
-  const maxEffects = GAME_CONSTANTS.MAX_EFFECT_CARDS_PER_TURN;
+  const maxEffects = 10; // safety limit
 
   // Priority: Lethal check
   const lethalCards: CardLetter[] = ['Z', 'O', 'A', 'N'];
@@ -46,27 +46,23 @@ export function getAITurnActions(gameState: GameState): GameAction[] {
     for (const card of strategy) {
       if (effectsUsed >= maxEffects) break;
 
-      const isJoker = card === 'J';
-      const realCard = isJoker ? (strategy.find(c => c !== 'J') || 'A') : card;
-
       if (ai.hand.includes(card) && canUseEffectSimulated(simState, aiId, card)) {
         actions.push({
           type: 'USE_EFFECT_CARD',
           playerId: aiId,
-          card,
-          jokerAs: isJoker ? realCard : undefined
+          card
         });
         effectsUsed++;
 
         // Update simulated state
-        const effectiveCard = isJoker ? realCard : card;
         simState = {
           ...simState,
           [aiId]: {
             ...simState[aiId],
             hand: simState[aiId].hand.filter(c => c !== card),
-            cost: simState[aiId].cost - (effectiveCard === 'Y' ? 2 : 1),
+            cost: simState[aiId].cost - (card === 'Y' ? 2 : 1),
             effectCardsUsedThisTurn: simState[aiId].effectCardsUsedThisTurn + 1,
+            cardsPlayedThisTurn: [...(simState[aiId].cardsPlayedThisTurn || []), card],
           },
         };
       }
@@ -98,7 +94,6 @@ export function getAITurnActions(gameState: GameState): GameAction[] {
 function canUseEffectSimulated(state: GameState, playerId: 'player1' | 'player2', card: CardLetter): boolean {
   const player = state[playerId];
   if (!player.canPlayCards) return false;
-  if (player.effectCardsUsedThisTurn >= GAME_CONSTANTS.MAX_EFFECT_CARDS_PER_TURN) return false;
   const costNeeded = card === 'Y' ? 2 : 1;
   if (player.cost < costNeeded) return false;
   if (card === 'Z' && player.zeroUsed) return false;
@@ -190,20 +185,16 @@ export function getAISelectionAction(gameState: GameState): GameAction | null {
   const { selectionState } = gameState;
   if (!selectionState || selectionState.playerId !== 'player2') return null;
 
-  if (selectionState.type === 'COUNTER' && selectionState.pendingAction) {
-    const ai = gameState.player2;
-    const pendingCard = selectionState.pendingAction.resolvedCard;
+  if (selectionState.type === 'JOKER_SELECT') {
+    const cards = Object.keys(CARD_DEFINITIONS) as CardLetter[];
+    const sorted = [...cards].sort((a, b) => (valueMap[b] || 0) - (valueMap[a] || 0));
+    return { type: 'RESOLVE_SELECTION', selectedCards: [sorted[0]] };
+  }
 
-    // AI logic for Mirror: Use it if it's a "scary" card and AI has 'M'
-    const scaryCards: CardLetter[] = ['Z', 'O', 'N', 'A', 'Y', 'E', 'K', 'V', 'L'];
-    const hasMirror = ai.hand.includes('M');
-
-    if (hasMirror && scaryCards.includes(pendingCard)) {
-      return { type: 'RESOLVE_SELECTION', selectedCards: [], useCounter: true };
-    }
-
-    // Otherwise decline
-    return { type: 'RESOLVE_SELECTION', selectedCards: [], useCounter: false };
+  if (selectionState.type === 'MIRROR_SELECT') {
+    const cards = selectionState.cards as CardLetter[];
+    const sorted = [...cards].sort((a, b) => (valueMap[b] || 0) - (valueMap[a] || 0));
+    return { type: 'RESOLVE_SELECTION', selectedCards: [sorted[0]] };
   }
 
   if (selectionState.type === 'QUEST') {

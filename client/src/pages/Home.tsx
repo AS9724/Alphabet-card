@@ -58,7 +58,7 @@ export default function Home() {
               <div className="bg-white p-4 border-2 border-black rounded-lg">
                 <h3 className="font-black mb-1">エフェクトの使用</h3>
                 <p>手札のカードを「エフェクトカード」として使用し、特殊効果を発動できます。</p>
-                <p className="text-gray-500 mt-1">※1ターンに最大 {GAME_CONSTANTS.MAX_EFFECT_CARDS_PER_TURN} 枚まで使用可能。</p>
+                <p className="text-gray-500 mt-1">※コストがある限り、1ターンに何枚でも使用可能です。</p>
               </div>
             </div>
           </div>

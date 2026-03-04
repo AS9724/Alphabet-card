@@ -58,6 +58,9 @@ export interface PlayerState {
   zeroUsed: boolean; // Whether Z (Zero) has been used by this player
   commonGraveyard: string[]; // IDs/Names of summoned Uni cards that were destroyed
   xrayRevealed: boolean; // Whether this player can see the opponent's hand/deck
+  lastPlayedEffect: CardLetter | null;
+  cardsPlayedThisTurn: CardLetter[];
+  cardsPlayedLastTurn: CardLetter[];
 }
 
 // Game State
@@ -75,7 +78,7 @@ export interface GameState {
   selectedCard: CardLetter | null;
   selectedTarget: string | null; // Common card ID or player
   selectionState: {
-    type: 'QUEST' | 'COUNTER';
+    type: 'QUEST' | 'COUNTER' | 'JOKER_SELECT' | 'MIRROR_SELECT';
     playerId: 'player1' | 'player2';
     cards?: CardLetter[]; // Current hand or drawn cards to select from
     pendingAction?: any;   // Action to resolve after selection
@@ -150,7 +153,7 @@ export const CARD_DEFINITIONS: Record<CardLetter, Card> = {
   J: {
     letter: 'J',
     name: 'Joker',
-    description: '任意のアルファベットカードとして使用できる。',
+    description: 'A～Zのカードから1枚を選んで手札に加える。',
     cost: 1,
   },
   K: {
@@ -168,7 +171,7 @@ export const CARD_DEFINITIONS: Record<CardLetter, Card> = {
   M: {
     letter: 'M',
     name: 'Mirror',
-    description: '相手が使用したエフェクト効果を相手自身に跳ね返す。',
+    description: '直前の相手ターンに使用されたカードから1枚手札に加える。コストを1回復する。',
     cost: 1,
   },
   N: {
@@ -258,7 +261,6 @@ export const GAME_CONSTANTS = {
   COST_PER_TURN: 3,
   MAX_HAND_SIZE: 7,
   MAX_COMMON_CARDS: 5,
-  MAX_EFFECT_CARDS_PER_TURN: 3,
   COMMON_CARD_ATTACK: 1000,
   COMMON_CARD_DEFENSE: 1000,
   DRAW_PER_TURN: 2,
@@ -304,6 +306,9 @@ export function createInitialPlayerState(id: string, name: string, isAI: boolean
     zeroUsed: false,
     commonGraveyard: [],
     xrayRevealed: false,
+    lastPlayedEffect: null,
+    cardsPlayedThisTurn: [],
+    cardsPlayedLastTurn: [],
   };
 }
 
