@@ -113,26 +113,13 @@ function drawCards(state: GameState, playerId: 'player1' | 'player2', count: num
     newHand.splice(GAME_CONSTANTS.MAX_HAND_SIZE);
   }
 
-  let newState: GameState = {
+  return {
     ...state,
     [playerId]: { ...player, hand: newHand, deck: newDeck },
   };
-
-  // Check DEAD condition: hand is empty
-  newState = checkDeadCondition(newState, playerId);
-
-  return newState;
 }
 
-// --- Check win/lose conditions ---
-function checkDeadCondition(state: GameState, playerId: 'player1' | 'player2'): GameState {
-  const player = state[playerId];
-  if (player.hand.length === 0 && player.deck.length === 0) {
-    const winner = playerId === 'player1' ? 'player2-win' : 'player1-win';
-    return { ...state, status: winner as GameState['status'] };
-  }
-  return state;
-}
+
 
 function checkLifeCondition(state: GameState, playerId: 'player1' | 'player2'): GameState {
   const player = state[playerId];
@@ -226,9 +213,10 @@ function summonCommonCard(state: GameState, playerId: 'player1' | 'player2', car
     id: `common-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
     attack: GAME_CONSTANTS.COMMON_CARD_ATTACK,
     defense: GAME_CONSTANTS.COMMON_CARD_DEFENSE,
+    originLetter: card,
   };
 
-  let newState: GameState = {
+  return {
     ...state,
     [playerId]: {
       ...player,
@@ -244,9 +232,6 @@ function summonCommonCard(state: GameState, playerId: 'player1' | 'player2', car
       timestamp: Date.now(),
     }],
   };
-
-  newState = checkDeadCondition(newState, playerId);
-  return newState;
 }
 
 // --- Use effect card (the core A-Z logic) ---
@@ -362,8 +347,7 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
             graveyard: newGraveyard,
           },
         };
-        newState = addLog(newState, `相手の手札から${erasedCard}を墓地に送った`);
-        return checkDeadCondition(newState, opponentId);
+        return newState;
       }
       return state;
     }
@@ -380,17 +364,17 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
           }, `Guard発動！Forceを防いだ`);
         }
         const randomIdx = Math.floor(Math.random() * opponent.commonCards.length);
+        const target = opponent.commonCards[randomIdx];
         const newCommonCards = opponent.commonCards.filter((_, i) => i !== randomIdx);
-        const newDeck = [...opponent.deck];
-        // Shuffle back a card to the deck
-        newDeck.push(opponent.graveyard.length > 0 ? opponent.graveyard[0] as CardLetter : 'A' as CardLetter);
-        return {
+        const newDeck = [...opponent.deck, target.originLetter];
+        return addLog({
           ...state,
           [opponentId]: {
             ...opponent,
             commonCards: newCommonCards,
+            deck: newDeck,
           },
-        };
+        }, `相手の${target.originLetter}をデッキに戻した`);
       }
       return state;
     }
@@ -423,6 +407,7 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
           id: `common-${Date.now()}-${i}-${Math.random().toString(36).substr(2, 5)}`,
           attack: GAME_CONSTANTS.COMMON_CARD_ATTACK,
           defense: GAME_CONSTANTS.COMMON_CARD_DEFENSE,
+          originLetter: 'I',
         });
       }
       return {
@@ -464,7 +449,7 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
           [opponentId]: {
             ...opponent,
             commonCards: newCommonCards,
-            commonGraveyard: [...opponent.commonGraveyard, 'Uni'],
+            commonGraveyard: [...opponent.commonGraveyard, target.originLetter],
           },
         };
       }
@@ -634,15 +619,16 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
       };
     }
 
-    case 'W': { // Warp — Summon a common card from opponent's graveyard to own field
+    case 'W': { // Warp — Summon opponent's common card from their common graveyard
       if (caster.commonCards.length < GAME_CONSTANTS.MAX_COMMON_CARDS && opponent.commonGraveyard.length > 0) {
+        const letter = opponent.commonGraveyard[opponent.commonGraveyard.length - 1];
+        const newCommonGraveyard = opponent.commonGraveyard.slice(0, -1);
         const newCommonCard: CommonCard = {
           id: `warp-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
           attack: GAME_CONSTANTS.COMMON_CARD_ATTACK,
           defense: GAME_CONSTANTS.COMMON_CARD_DEFENSE,
+          originLetter: letter,
         };
-        const newOpponentGraveyard = [...opponent.commonGraveyard];
-        newOpponentGraveyard.pop(); // Remove one Uni from graveyard
         return {
           ...state,
           [casterId]: {
@@ -651,7 +637,7 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
           },
           [opponentId]: {
             ...opponent,
-            commonGraveyard: newOpponentGraveyard,
+            commonGraveyard: newCommonGraveyard,
           }
         };
       }
@@ -734,9 +720,9 @@ export function resolveSelection(state: GameState, selectedCards: CardLetter[], 
 
   if (type === 'QUEST') {
     const player = state[playerId];
-    // Return selected cards (2 cards) to bottom of deck
+    // Return selected cards (2 cards) to bottom of deck (start of array since we pop() to draw)
     const newHand = player.hand.filter(c => !selectedCards.includes(c));
-    const newDeck = [...player.deck, ...selectedCards];
+    const newDeck = [...selectedCards, ...player.deck];
     return {
       ...state,
       selectionState: null,

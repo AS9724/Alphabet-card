@@ -19,6 +19,7 @@ export interface CommonCard {
   id: string;
   attack: number;
   defense: number;
+  originLetter: CardLetter; // Added to prevent duplicates when returned to deck
 }
 
 export interface EffectCard extends Card {
@@ -56,7 +57,7 @@ export interface PlayerState {
   canDirectAttack: boolean; // Whether player can attack directly (false after Infinity)
   effectCardsUsedThisTurn: number; // Number of effect cards used this turn
   zeroUsed: boolean; // Whether Z (Zero) has been used by this player
-  commonGraveyard: string[]; // IDs/Names of summoned Uni cards that were destroyed
+  commonGraveyard: CardLetter[]; // Original card letters of summoned cards that were destroyed/sacrificed
   xrayRevealed: boolean; // Whether this player can see the opponent's hand/deck
   lastPlayedEffect: CardLetter | null;
   cardsPlayedThisTurn: CardLetter[];

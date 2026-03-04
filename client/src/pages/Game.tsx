@@ -160,22 +160,28 @@ function SelectionOverlay({ state, onResolve }: {
     const isReady = selected.length === 2;
     return (
       <div className="modal-overlay selection-overlay">
-        <div className="selection-modal animate-fade-in">
-          <h2>Quest: デッキに戻す2枚を選択</h2>
-          <div className="selection-cards">
+        <div className="selection-modal selection-modal--large animate-fade-in max-w-4xl max-h-[90vh] overflow-y-auto">
+          <h2 className="text-xl font-black mb-4">Quest: デッキに戻す2枚を選択</h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-2">
             {state.cards.map((c: CardLetter, i: number) => {
               const def = CARD_DEFINITIONS[c];
+              const isSelected = selected.includes(c);
               return (
                 <button
                   key={`${c}-${i}`}
-                  className={`selection-card flex flex-col items-center p-2 rounded border-2 ${selected.includes(c) ? 'border-black bg-gray-100' : 'border-gray-300'}`}
+                  className={`flex flex-col text-left p-3 rounded-xl border-2 transition-all ${isSelected ? 'border-red-500 bg-red-50 ring-4 ring-red-500/10' : 'border-gray-200 hover:border-gray-400'}`}
                   onClick={() => {
-                    if (selected.includes(c)) setSelected(selected.filter(x => x !== c));
+                    if (isSelected) setSelected(selected.filter(x => x !== c));
                     else if (selected.length < 2) setSelected([...selected, c]);
                   }}
                 >
-                  <div className="font-black text-2xl">{c}</div>
-                  <div className="text-xs font-bold leading-tight mt-1">{def.name}</div>
+                  <div className="flex justify-between items-center w-full mb-1">
+                    <span className="font-black text-xl">{c}</span>
+                    <span className="text-[10px] font-bold bg-gray-200 px-1.5 py-0.5 rounded">コスト {def.cost}</span>
+                  </div>
+                  <span className="text-sm font-bold truncate w-full">{def.name}</span>
+                  <span className="text-[10px] text-gray-500 mt-1 line-clamp-3 leading-tight">{def.description}</span>
+                  {isSelected && <div className="mt-2 text-[10px] font-bold text-red-600 uppercase tracking-tighter">選択済み (戻す)</div>}
                 </button>
               )
             })}
@@ -183,7 +189,7 @@ function SelectionOverlay({ state, onResolve }: {
           <button
             disabled={!isReady}
             onClick={() => onResolve(selected)}
-            className="selection-submit mt-4 w-full"
+            className="selection-submit mt-6 w-full text-lg py-3 sticky bottom-0 z-10 shadow-xl"
           >
             決定して戻す
           </button>
@@ -415,6 +421,7 @@ export default function Game() {
           <div className="stat-side">
             <span>手札 {opponent.hand.length}</span>
             <span>デッキ {opponent.deck.length}</span>
+            <span>墓地 {opponent.graveyard.length}</span>
             <span>コスト {opponent.cost}/3</span>
           </div>
           <div className="applied-effects">
@@ -497,7 +504,8 @@ export default function Game() {
           </div>
           <div className="stat-side">
             <span>コスト {player.cost}/3</span>
-            <span>エフェクト {player.effectCardsUsedThisTurn}/3</span>
+            <span>エフェクト {player.effectCardsUsedThisTurn}</span>
+            <span>墓地 {player.graveyard.length}</span>
             <span>召喚 {player.summonedThisTurn ? '済' : '可'}</span>
           </div>
           <div className="applied-effects">
