@@ -43,16 +43,34 @@ function CardBack({ small }: { small?: boolean }) {
 }
 
 /* ─────────────────────────────────────────────
-   Common card on field (face‑down, shows ATK)
+   Uni card on field (face‑down, shows ATK)
 ───────────────────────────────────────────── */
-function FieldCard({ attack, isOpponent }: { attack: number; isOpponent: boolean }) {
+function FieldCard({ attack, isOpponent, isAttacking }: { attack: number; isOpponent: boolean; isAttacking?: boolean }) {
   return (
-    <div className={`field-card ${isOpponent ? 'field-card--opp' : 'field-card--own'}`}>
+    <div className={`field-card ${isOpponent ? 'field-card--opp' : 'field-card--own'} ${isAttacking ? 'uni-attacking' : ''}`}>
       <div className="field-card-img-container">
         <img src="/uni.png" alt="Uni" className="field-card-img" />
       </div>
-      <div className="field-card-label">Uni</div>
+      <div className="field-card-label">ウニ</div>
       <div className="field-card-atk">{attack}</div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────
+   Floating Text (LP changes)
+───────────────────────────────────────────── */
+interface FloatingTextEffect {
+  id: string;
+  value: number;
+  type: 'damage' | 'heal';
+}
+
+function FloatingText({ value, type }: { value: number; type: 'damage' | 'heal' }) {
+  const text = type === 'damage' ? `-${Math.abs(value)}` : `+${value}`;
+  return (
+    <div className={`floating-text floating-text--${type}`}>
+      {text}
     </div>
   );
 }
@@ -294,9 +312,52 @@ export default function Game() {
   const [effectPopupCard, setEffectPopupCard] = useState<CardLetter | null>(null);
   const [, setLocation] = useLocation();
 
+  const [playerFloatingTexts, setPlayerFloatingTexts] = useState<FloatingTextEffect[]>([]);
+  const [oppFloatingTexts, setOppFloatingTexts] = useState<FloatingTextEffect[]>([]);
+  const [playerAttacking, setPlayerAttacking] = useState(false);
+  const [oppAttacking, setOppAttacking] = useState(false);
+
+  const prevPlayerLife = useRef(gameState.player1.life);
+  const prevOppLife = useRef(gameState.player2.life);
+  const prevPlayerAttacked = useRef(gameState.player1.attackedThisTurn);
+  const prevOppAttacked = useRef(gameState.player2.attackedThisTurn);
+
   const isPlayerTurn = gameState.currentPlayer === 'player1';
   const player = gameState.player1;
   const opponent = gameState.player2;
+
+  // Track LP leaks/changes
+  useEffect(() => {
+    if (player.life !== prevPlayerLife.current) {
+      const diff = player.life - prevPlayerLife.current;
+      const id = `p-${Date.now()}`;
+      setPlayerFloatingTexts(prev => [...prev, { id, value: diff, type: diff < 0 ? 'damage' : 'heal' }]);
+      prevPlayerLife.current = player.life;
+      setTimeout(() => setPlayerFloatingTexts(prev => prev.filter(t => t.id !== id)), 1200);
+    }
+    if (opponent.life !== prevOppLife.current) {
+      const diff = opponent.life - prevOppLife.current;
+      const id = `o-${Date.now()}`;
+      setOppFloatingTexts(prev => [...prev, { id, value: diff, type: diff < 0 ? 'damage' : 'heal' }]);
+      prevOppLife.current = opponent.life;
+      setTimeout(() => setOppFloatingTexts(prev => prev.filter(t => t.id !== id)), 1200);
+    }
+  }, [player.life, opponent.life]);
+
+  // Track Attack animations
+  useEffect(() => {
+    if (player.attackedThisTurn && !prevPlayerAttacked.current) {
+      setPlayerAttacking(true);
+      setTimeout(() => setPlayerAttacking(false), 800);
+    }
+    prevPlayerAttacked.current = player.attackedThisTurn;
+
+    if (opponent.attackedThisTurn && !prevOppAttacked.current) {
+      setOppAttacking(true);
+      setTimeout(() => setOppAttacking(false), 800);
+    }
+    prevOppAttacked.current = opponent.attackedThisTurn;
+  }, [player.attackedThisTurn, opponent.attackedThisTurn]);
 
   /* ── AI turn ── */
   const processAITurn = useCallback(() => {
@@ -352,12 +413,12 @@ export default function Game() {
 
   const handleSummonCard = () => {
     if (!selectedCard || !isPlayerTurn) return;
-    dispatch({ type: 'SUMMON_COMMON_CARD', playerId: 'player1', card: selectedCard });
+    dispatch({ type: 'SUMMON_UNI', playerId: 'player1', card: selectedCard });
     setSelectedCard(null);
   };
 
   const handleAttackAll = () => {
-    if (isPlayerTurn && player.commonCards.length > 0) {
+    if (isPlayerTurn && player.unis.length > 0) {
       dispatch({ type: 'ATTACK_ALL', playerId: 'player1' });
     }
   };
@@ -417,6 +478,9 @@ export default function Game() {
             <span className="stat-label">AI</span>
             <span className="stat-lp">{opponent.life}</span>
             <div className="lp-bar"><div className="lp-fill lp-fill--opp" style={{ width: `${(opponent.life / GAME_CONSTANTS.INITIAL_LIFE) * 100}%` }} /></div>
+            {oppFloatingTexts.map(t => (
+              <FloatingText key={t.id} value={t.value} type={t.type} />
+            ))}
           </div>
           <div className="stat-side">
             <span>手札 {opponent.hand.length}</span>
@@ -442,8 +506,8 @@ export default function Game() {
           <div className="field-cards">
             {Array.from({ length: MAX_FIELD }).map((_, idx) => (
               <div key={`of-${idx}`}>
-                {idx < opponent.commonCards.length ? (
-                  <FieldCard attack={(opponent.commonCards[idx] as any).attack} isOpponent={true} />
+                {idx < opponent.unis.length ? (
+                  <FieldCard attack={(opponent.unis[idx] as any).attack} isOpponent={true} isAttacking={oppAttacking} />
                 ) : (
                   <EmptySlot />
                 )}
@@ -481,8 +545,8 @@ export default function Game() {
           <div className="field-cards">
             {Array.from({ length: MAX_FIELD }).map((_, idx) => (
               <div key={`pf-${idx}`}>
-                {idx < player.commonCards.length ? (
-                  <FieldCard attack={(player.commonCards[idx] as any).attack} isOpponent={false} />
+                {idx < player.unis.length ? (
+                  <FieldCard attack={(player.unis[idx] as any).attack} isOpponent={false} isAttacking={playerAttacking} />
                 ) : (
                   <EmptySlot />
                 )}
@@ -501,6 +565,9 @@ export default function Game() {
             <span className="stat-label">YOU</span>
             <span className="stat-lp stat-lp--you">{player.life}</span>
             <div className="lp-bar"><div className="lp-fill lp-fill--you" style={{ width: `${(player.life / GAME_CONSTANTS.INITIAL_LIFE) * 100}%` }} /></div>
+            {playerFloatingTexts.map(t => (
+              <FloatingText key={t.id} value={t.value} type={t.type} />
+            ))}
           </div>
           <div className="stat-side">
             <span>コスト {player.cost}/3</span>
@@ -537,13 +604,13 @@ export default function Game() {
 
       {/* ── Action buttons ── */}
       <div className="action-row">
-        {player.commonCards.length > 0 && (
+        {player.unis.length > 0 && (
           <button
             onClick={handleAttackAll}
             disabled={!isPlayerTurn || aiProcessing || !player.canDirectAttack || player.attackedThisTurn}
             className="game-btn game-btn--attack"
           >
-            攻撃 ({player.commonCards.reduce((s: number, c: any) => s + c.attack, 0)})
+            攻撃 ({player.unis.reduce((s: number, c: any) => s + c.attack, 0)})
           </button>
         )}
         <button

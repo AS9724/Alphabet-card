@@ -92,7 +92,7 @@ export default function Home() {
           <div>
             <h2 className="text-2xl font-black mb-2 italic">ABOUT "Uni"</h2>
             <p className="text-sm text-gray-400 mb-4 leading-relaxed">
-              全てのアルファベットカードは、フィールドに召喚されると「Uni（ユニ）」というコモンカードになります。
+              全てのアルファベットカードは、フィールドに召喚されると「Uni（ウニ）」というUniになります。
               Uniは実体を持った兵士であり、直接攻撃の要となります。
             </p>
             <div className="inline-flex items-center gap-4 bg-zinc-800 px-4 py-2 rounded-lg border border-zinc-600">
@@ -102,6 +102,40 @@ export default function Home() {
             <p className="text-xs text-gray-500 mt-4">
               ※相手の場にUniがいる場合、攻撃はまず相手のUniに向かいます。Uni同士の戦闘では双方が破壊されます。
             </p>
+          </div>
+        </section>
+
+        {/* ── Battle Screen Explanation ── */}
+        <section className="mb-16">
+          <h2 className="text-2xl font-black border-b-4 border-black pb-2 mb-6">BATTLE SCREEN</h2>
+          <div className="bg-white border-2 border-black rounded-2xl overflow-hidden shadow-lg">
+            <div className="p-6 bg-black text-white">
+              <h3 className="text-lg font-black italic">画面の見方と流れ</h3>
+            </div>
+            <div className="p-6 space-y-6 text-sm leading-relaxed">
+              <div className="flex gap-4">
+                <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center font-black shrink-0">1</div>
+                <div>
+                  <h4 className="font-black mb-1 text-base">フェイズ進行</h4>
+                  <p>ゲームは「ドローフェイズ → メインフェイズ → エンドフェイズ」の順で進みます。メインフェイズではカードの使用やUniの召喚、攻撃が行えます。</p>
+                </div>
+              </div>
+              <div className="flex gap-4 border-t border-gray-100 pt-6">
+                <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center font-black shrink-0">2</div>
+                <div>
+                  <h4 className="font-black mb-1 text-base">フィールド構成</h4>
+                  <p>中央の仕切りを挟んで、上が相手、下が自分のフィールドです。Uniは最大 {GAME_CONSTANTS.MAX_UNI_SLOTS} 体まで並べることができます。</p>
+                </div>
+              </div>
+              <div className="flex gap-4 border-t border-gray-100 pt-6">
+                <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center font-black shrink-0">3</div>
+                <div>
+                  <h4 className="font-black mb-1 text-base">戦闘のルール</h4>
+                  <p>攻撃ボタンを押すと、自分のUniが相手のUniを狙って攻撃します。相手にUniがいない場合、直接プレイヤーにダメージを与えます。</p>
+                  <p className="text-gray-500 mt-1 italic">※Uniの攻撃力は一律 {GAME_CONSTANTS.UNI_ATTACK} です。</p>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 

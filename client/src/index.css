@@ -488,13 +488,14 @@
 }
 
 @media (max-width: 480px) {
+
   .field-card,
   .field-slot-empty {
     width: 48px;
     height: 66px;
     border-width: 2px;
   }
-  
+
   .field-card-atk {
     font-size: 0.65rem;
   }
@@ -502,7 +503,7 @@
   .field-row {
     gap: 0.25rem;
   }
-  
+
   .field-cards {
     gap: 0.2rem;
   }

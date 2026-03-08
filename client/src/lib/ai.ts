@@ -26,7 +26,7 @@ export function getAITurnActions(gameState: GameState): GameAction[] {
     let total = 0;
     // Uni attacks (if hasn't attacked yet)
     if (!state[aiId].attackedThisTurn && state[aiId].canDirectAttack) {
-      total += state[aiId].commonCards.length * GAME_CONSTANTS.COMMON_CARD_ATTACK;
+      total += state[aiId].unis.length * GAME_CONSTANTS.UNI_ATTACK;
     }
     // Effect damage in hand (considering cost)
     let tempCost = state[aiId].cost;
@@ -84,12 +84,12 @@ export function getAITurnActions(gameState: GameState): GameAction[] {
   if (canSummonCard(simState, aiId) && simState[aiId].hand.length > 0) {
     const summonCandidate = pickLeastValuableCard(simState[aiId].hand, simState);
     if (summonCandidate) {
-      actions.push({ type: 'SUMMON_COMMON_CARD', playerId: aiId, card: summonCandidate });
+      actions.push({ type: 'SUMMON_UNI', playerId: aiId, card: summonCandidate });
       simState = {
         ...simState,
         [aiId]: {
           ...simState[aiId],
-          commonCards: [...simState[aiId].commonCards, { id: 'sim', attack: 1000, defense: 1000, originLetter: summonCandidate }]
+          unis: [...simState[aiId].unis, { id: 'sim', attack: 1000, defense: 1000, originLetter: summonCandidate }]
         }
       };
     }
@@ -97,7 +97,7 @@ export function getAITurnActions(gameState: GameState): GameAction[] {
 
   // --- Phase 3: Attack ---
   // ALWAYS attack if we have cards, unless explicitly blocked
-  if (simState[aiId].commonCards.length > 0 && simState[aiId].canDirectAttack && !simState[aiId].attackedThisTurn) {
+  if (simState[aiId].unis.length > 0 && simState[aiId].canDirectAttack && !simState[aiId].attackedThisTurn) {
     actions.push({ type: 'ATTACK_ALL', playerId: aiId });
   }
 
@@ -159,7 +159,7 @@ function getStrategicCards(state: GameState): CardLetter[] {
   if (opponent.hand.length > 4) {
     cards.push('E');
   }
-  if (opponent.commonCards.length > 0) {
+  if (opponent.unis.length > 0) {
     cards.push('K', 'F');
   }
 
@@ -174,7 +174,7 @@ function getStrategicCards(state: GameState): CardLetter[] {
   }
 
   // Lock if opponent has few common cards
-  if (opponent.commonCards.length < 3) {
+  if (opponent.unis.length < 3) {
     cards.push('L');
   }
 
@@ -196,7 +196,7 @@ function getStrategicCards(state: GameState): CardLetter[] {
   }
 
   // I (Infinity) if field is empty
-  if (ai.commonCards.length === 0) {
+  if (ai.unis.length === 0) {
     cards.push('I');
   }
 
@@ -255,5 +255,5 @@ const valueMap: Partial<Record<CardLetter, number>> = {
  * Delay AI decision by a random time to make it feel more natural
  */
 export function getAIDelayMs(): number {
-  return 1500 + Math.random() * 1000;
+  return 2000 + Math.random() * 1500;
 }

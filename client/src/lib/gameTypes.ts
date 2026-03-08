@@ -15,7 +15,7 @@ export interface Card {
   cost: number; // Cost to use as effect card
 }
 
-export interface CommonCard {
+export interface Uni {
   id: string;
   attack: number;
   defense: number;
@@ -44,7 +44,7 @@ export interface PlayerState {
   hand: CardLetter[]; // Cards in hand
   deck: CardLetter[]; // Cards remaining in deck
   graveyard: CardLetter[]; // Used cards
-  commonCards: CommonCard[]; // Cards on field (max 5)
+  unis: Uni[]; // Cards on field (max 5)
   effectCards: CardLetter[]; // Active effect card letters on field (legacy, kept for compat)
   appliedEffects: AppliedEffect[]; // Persistent effects with duration tracking
   cost: number; // Current cost pool
@@ -141,13 +141,13 @@ export const CARD_DEFINITIONS: Record<CardLetter, Card> = {
   F: {
     letter: 'F',
     name: 'Force',
-    description: '相手の場のコモンカード1枚をデッキに戻す。',
+    description: '相手の場のウニ1枚をデッキに戻す。',
     cost: 1,
   },
   G: {
     letter: 'G',
     name: 'Guard',
-    description: '自分のコモンカード1枚を相手の効果から守る。',
+    description: '自分のウニ1枚を相手の効果から守る。',
     cost: 1,
   },
   H: {
@@ -159,7 +159,7 @@ export const CARD_DEFINITIONS: Record<CardLetter, Card> = {
   I: {
     letter: 'I',
     name: 'Infinity',
-    description: '場を最大5枚までコモンカードで埋める。このターン直接攻撃不可。コストを2消費。',
+    description: '場を最大5枚までウニで埋める。このターン直接攻撃不可。コストを2消費。',
     cost: 2,
   },
   J: {
@@ -171,13 +171,13 @@ export const CARD_DEFINITIONS: Record<CardLetter, Card> = {
   K: {
     letter: 'K',
     name: 'Knockout',
-    description: '相手のコモンカード1枚を破壊する。',
+    description: '相手のウニ1枚を破壊する。',
     cost: 1,
   },
   L: {
     letter: 'L',
     name: 'Lock',
-    description: '相手は次のターン、コモンカードを召喚できない。',
+    description: '相手は次のターン、ウニを召喚できない。',
     cost: 1,
   },
   M: {
@@ -272,9 +272,9 @@ export const GAME_CONSTANTS = {
   INITIAL_COST: 3,
   COST_PER_TURN: 3,
   MAX_HAND_SIZE: 7,
-  MAX_COMMON_CARDS: 5,
-  COMMON_CARD_ATTACK: 1000,
-  COMMON_CARD_DEFENSE: 1000,
+  MAX_UNI_SLOTS: 5,
+  UNI_ATTACK: 1000,
+  UNI_DEFENSE: 1000,
   DRAW_PER_TURN: 2,
 };
 
@@ -303,7 +303,7 @@ export function createInitialPlayerState(id: string, name: string, isAI: boolean
     hand,
     deck,
     graveyard: [],
-    commonCards: [],
+    unis: [],
     effectCards: [],
     appliedEffects: [],
     cost: GAME_CONSTANTS.INITIAL_COST,

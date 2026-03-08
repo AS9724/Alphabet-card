@@ -8,7 +8,7 @@ import {
   GameState,
   PlayerState,
   CardLetter,
-  CommonCard,
+  Uni,
   GAME_CONSTANTS,
   CARD_DEFINITIONS,
   createInitialGameState,
@@ -19,8 +19,8 @@ import { checkAchievements } from './trophyStore';
 export type GameAction =
   | { type: 'DRAW_CARDS'; playerId: 'player1' | 'player2'; count: number }
   | { type: 'USE_EFFECT_CARD'; playerId: 'player1' | 'player2'; card: CardLetter }
-  | { type: 'SUMMON_COMMON_CARD'; playerId: 'player1' | 'player2'; card: CardLetter }
-  | { type: 'ATTACK_WITH_COMMON'; attackerPlayerId: 'player1' | 'player2'; attackerCardId: string; targetCardId?: string }
+  | { type: 'SUMMON_UNI'; playerId: 'player1' | 'player2'; card: CardLetter }
+  | { type: 'ATTACK_WITH_UNI'; attackerPlayerId: 'player1' | 'player2'; attackerCardId: string; targetCardId?: string }
   | { type: 'ATTACK_ALL'; playerId: 'player1' | 'player2' }
   | { type: 'END_TURN' }
   | { type: 'NEXT_PHASE' }
@@ -39,10 +39,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return drawCards(state, action.playerId, action.count);
     case 'USE_EFFECT_CARD':
       return useEffectCard(state, action.playerId, action.card);
-    case 'SUMMON_COMMON_CARD':
-      return summonCommonCard(state, action.playerId, action.card);
-    case 'ATTACK_WITH_COMMON':
-      return attackWithCommon(state, action.attackerPlayerId, action.attackerCardId, action.targetCardId);
+    case 'SUMMON_UNI':
+      return summonUni(state, action.playerId, action.card);
+    case 'ATTACK_WITH_UNI':
+      return attackWithUni(state, action.attackerPlayerId, action.attackerCardId, action.targetCardId);
     case 'ATTACK_ALL':
       return attackAll(state, action.playerId);
     case 'END_TURN':
@@ -222,14 +222,14 @@ function applyDamage(state: GameState, targetPlayerId: 'player1' | 'player2', da
   return newState;
 }
 
-// --- Summon a common card from hand ---
-function summonCommonCard(state: GameState, playerId: 'player1' | 'player2', card: CardLetter): GameState {
+// --- Summon a Uni from hand ---
+function summonUni(state: GameState, playerId: 'player1' | 'player2', card: CardLetter): GameState {
   const player = state[playerId];
 
   // Validate
   if (player.summonedThisTurn) return state;
   if (!player.canSummon) return state;
-  if (player.commonCards.length >= GAME_CONSTANTS.MAX_COMMON_CARDS) return state;
+  if (player.unis.length >= GAME_CONSTANTS.MAX_UNI_SLOTS) return state;
   if (!player.hand.includes(card)) return state;
   if (!player.canPlayCards) return state;
 
@@ -237,10 +237,10 @@ function summonCommonCard(state: GameState, playerId: 'player1' | 'player2', car
   const cardIndex = newHand.indexOf(card);
   newHand.splice(cardIndex, 1);
 
-  const newCommonCard: CommonCard = {
-    id: `common-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-    attack: GAME_CONSTANTS.COMMON_CARD_ATTACK,
-    defense: GAME_CONSTANTS.COMMON_CARD_DEFENSE,
+  const newUni: Uni = {
+    id: `uni-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+    attack: GAME_CONSTANTS.UNI_ATTACK,
+    defense: GAME_CONSTANTS.UNI_DEFENSE,
     originLetter: card,
   };
 
@@ -249,7 +249,7 @@ function summonCommonCard(state: GameState, playerId: 'player1' | 'player2', car
     [playerId]: {
       ...player,
       hand: newHand,
-      commonCards: [...player.commonCards, newCommonCard],
+      unis: [...player.unis, newUni],
       summonedThisTurn: true,
     },
     log: [...state.log, {
@@ -360,7 +360,7 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
 
     case 'C': { // Copy — Copy opponent's last used effect
       const lastOpponentEffect = opponent.lastPlayedEffect;
-      if (lastOpponentEffect && lastOpponentEffect !== 'J' && lastOpponentEffect !== 'C') {
+      if (lastOpponentEffect && lastOpponentEffect !== 'C') {
         // Z copy check: can only copy Z if caster hasn't used their own Z yet
         if (lastOpponentEffect === 'Z' && caster.zeroUsed) {
           return addLog(state, `❌ Copy失敗：Zeroは既に使用済み`);
@@ -395,7 +395,7 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
     }
 
     case 'F': { // Force — Return opponent's common card to deck
-      if (opponent.commonCards.length > 0) {
+      if (opponent.unis.length > 0) {
         // Check Guard
         const guardIdx = opponent.appliedEffects.findIndex(e => e.card === 'G');
         if (guardIdx !== -1) {
@@ -405,15 +405,15 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
             [opponentId]: { ...opponent, appliedEffects: newEffects },
           }, `Guard発動！Forceを防いだ`);
         }
-        const randomIdx = Math.floor(Math.random() * opponent.commonCards.length);
-        const target = opponent.commonCards[randomIdx];
-        const newCommonCards = opponent.commonCards.filter((_, i) => i !== randomIdx);
+        const randomIdx = Math.floor(Math.random() * opponent.unis.length);
+        const target = opponent.unis[randomIdx];
+        const newUnis = opponent.unis.filter((_, i) => i !== randomIdx);
         const newDeck = [...opponent.deck, target.originLetter];
         return addLog({
           ...state,
           [opponentId]: {
             ...opponent,
-            commonCards: newCommonCards,
+            unis: newUnis,
             deck: newDeck,
           },
         }, `相手の${target.originLetter}をデッキに戻した`);
@@ -442,13 +442,13 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
     }
 
     case 'I': { // Infinity — Fill field with common cards, can't direct attack this turn
-      const spotsAvailable = GAME_CONSTANTS.MAX_COMMON_CARDS - caster.commonCards.length;
-      const newCommonCards = [...caster.commonCards];
+      const spotsAvailable = GAME_CONSTANTS.MAX_UNI_SLOTS - caster.unis.length;
+      const newUnis = [...caster.unis];
       for (let i = 0; i < spotsAvailable; i++) {
-        newCommonCards.push({
+        newUnis.push({
           id: `common-${Date.now()}-${i}-${Math.random().toString(36).substr(2, 5)}`,
-          attack: GAME_CONSTANTS.COMMON_CARD_ATTACK,
-          defense: GAME_CONSTANTS.COMMON_CARD_DEFENSE,
+          attack: GAME_CONSTANTS.UNI_ATTACK,
+          defense: GAME_CONSTANTS.UNI_DEFENSE,
           originLetter: 'I',
         });
       }
@@ -456,7 +456,7 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
         ...state,
         [casterId]: {
           ...state[casterId],
-          commonCards: newCommonCards,
+          unis: newUnis,
           canDirectAttack: false,
         },
       };
@@ -473,7 +473,7 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
     }
 
     case 'K': { // Knockout — Destroy opponent's common card
-      if (opponent.commonCards.length > 0) {
+      if (opponent.unis.length > 0) {
         // Check Guard
         const guardIdx = opponent.appliedEffects.findIndex(e => e.card === 'G');
         if (guardIdx !== -1) {
@@ -483,14 +483,14 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
             [opponentId]: { ...opponent, appliedEffects: newEffects },
           }, `Guard発動！Knockoutを防いだ`);
         }
-        const randomIdx = Math.floor(Math.random() * opponent.commonCards.length);
-        const target = opponent.commonCards[randomIdx];
-        const newCommonCards = opponent.commonCards.filter((_, i) => i !== randomIdx);
+        const randomIdx = Math.floor(Math.random() * opponent.unis.length);
+        const target = opponent.unis[randomIdx];
+        const newUnis = opponent.unis.filter((_, i) => i !== randomIdx);
         return {
           ...state,
           [opponentId]: {
             ...opponent,
-            commonCards: newCommonCards,
+            unis: newUnis,
             commonGraveyard: [...opponent.commonGraveyard, target.originLetter],
           },
         };
@@ -662,20 +662,20 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
     }
 
     case 'W': { // Warp — Summon opponent's common card from their common graveyard
-      if (caster.commonCards.length < GAME_CONSTANTS.MAX_COMMON_CARDS && opponent.commonGraveyard.length > 0) {
+      if (caster.unis.length < GAME_CONSTANTS.MAX_UNI_SLOTS && opponent.commonGraveyard.length > 0) {
         const letter = opponent.commonGraveyard[opponent.commonGraveyard.length - 1];
         const newCommonGraveyard = opponent.commonGraveyard.slice(0, -1);
-        const newCommonCard: CommonCard = {
+        const newUni: Uni = {
           id: `warp-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-          attack: GAME_CONSTANTS.COMMON_CARD_ATTACK,
-          defense: GAME_CONSTANTS.COMMON_CARD_DEFENSE,
+          attack: GAME_CONSTANTS.UNI_ATTACK,
+          defense: GAME_CONSTANTS.UNI_DEFENSE,
           originLetter: letter,
         };
         return {
           ...state,
           [casterId]: {
             ...state[casterId],
-            commonCards: [...state[casterId].commonCards, newCommonCard],
+            unis: [...state[casterId].unis, newUni],
           },
           [opponentId]: {
             ...opponent,
@@ -697,21 +697,21 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
     }
 
     case 'Y': { // Yellow — Send ALL cards on field to graveyard (extra cost already deducted)
-      let casterCommonCards = [];
-      let casterGraveyardAppends = caster.commonCards.map(() => 'Uni');
+      let casterUnis = [];
+      let casterGraveyardAppends = caster.unis.map(() => 'Uni');
       let newCasterEffects = caster.appliedEffects.filter(e => e.card === 'U');
       const casterGIdx = caster.appliedEffects.findIndex(e => e.card === 'G');
-      if (casterGIdx !== -1 && caster.commonCards.length > 0) {
-        casterCommonCards.push(caster.commonCards[0]);
+      if (casterGIdx !== -1 && caster.unis.length > 0) {
+        casterUnis.push(caster.unis[0]);
         casterGraveyardAppends.pop(); // one less died
       }
 
-      let oppCommonCards = [];
-      let oppGraveyardAppends = opponent.commonCards.map(() => 'Uni');
+      let oppUnis = [];
+      let oppGraveyardAppends = opponent.unis.map(() => 'Uni');
       let newOppEffects = opponent.appliedEffects.filter(e => e.card === 'U');
       const oppGIdx = opponent.appliedEffects.findIndex(e => e.card === 'G');
-      if (oppGIdx !== -1 && opponent.commonCards.length > 0) {
-        oppCommonCards.push(opponent.commonCards[0]);
+      if (oppGIdx !== -1 && opponent.unis.length > 0) {
+        oppUnis.push(opponent.unis[0]);
         oppGraveyardAppends.pop();
       }
 
@@ -719,13 +719,13 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
         ...state,
         [casterId]: {
           ...state[casterId],
-          commonCards: casterCommonCards,
+          unis: casterUnis,
           commonGraveyard: [...caster.commonGraveyard, ...casterGraveyardAppends],
           appliedEffects: newCasterEffects,
         },
         [opponentId]: {
           ...opponent,
-          commonCards: oppCommonCards,
+          unis: oppUnis,
           commonGraveyard: [...opponent.commonGraveyard, ...oppGraveyardAppends],
           appliedEffects: newOppEffects,
         },
@@ -800,12 +800,12 @@ export function resolveSelection(state: GameState, selectedCards: CardLetter[], 
 }
 
 // --- Attack with common cards ---
-export function attackWithCommon(state: GameState, attackerPlayerId: 'player1' | 'player2', attackerCardId: string, targetCardId?: string): GameState {
+export function attackWithUni(state: GameState, attackerPlayerId: 'player1' | 'player2', attackerCardId: string, targetCardId?: string): GameState {
   const attacker = state[attackerPlayerId];
   const opponentId = attackerPlayerId === 'player1' ? 'player2' : 'player1';
   const opponent = state[opponentId];
 
-  const attackerCard = attacker.commonCards.find(c => c.id === attackerCardId);
+  const attackerCard = attacker.unis.find(c => c.id === attackerCardId);
   if (!attackerCard) return state;
 
   if (!attacker.canPlayCards) {
@@ -814,17 +814,17 @@ export function attackWithCommon(state: GameState, attackerPlayerId: 'player1' |
 
   if (targetCardId) {
     // Attack opponent's common card
-    const targetCard = opponent.commonCards.find(c => c.id === targetCardId);
+    const targetCard = opponent.unis.find(c => c.id === targetCardId);
     if (!targetCard) return state;
 
     // Both cards destroy each other
-    const newAttackerCards = attacker.commonCards.filter(c => c.id !== attackerCardId);
-    const newOpponentCards = opponent.commonCards.filter(c => c.id !== targetCardId);
+    const newAttackerCards = attacker.unis.filter(c => c.id !== attackerCardId);
+    const newOpponentCards = opponent.unis.filter(c => c.id !== targetCardId);
 
     return addLog({
       ...state,
-      [attackerPlayerId]: { ...attacker, commonCards: newAttackerCards, commonGraveyard: [...attacker.commonGraveyard, 'Uni'] },
-      [opponentId]: { ...opponent, commonCards: newOpponentCards, commonGraveyard: [...opponent.commonGraveyard, 'Uni'] },
+      [attackerPlayerId]: { ...attacker, unis: newAttackerCards, commonGraveyard: [...attacker.commonGraveyard, 'Uni'] },
+      [opponentId]: { ...opponent, unis: newOpponentCards, commonGraveyard: [...opponent.commonGraveyard, 'Uni'] },
     }, `Uni同士が戦闘 → 相打ち`);
   } else {
     // Direct attack to player
@@ -844,7 +844,7 @@ export function attackAll(state: GameState, playerId: 'player1' | 'player2'): Ga
   const opponentId = playerId === 'player1' ? 'player2' : 'player1';
   const opponent = state[opponentId];
 
-  if (player.commonCards.length === 0) return state;
+  if (player.unis.length === 0) return state;
 
   if (!player.canPlayCards) {
     return addLog(state, `${player.name}は現在行動不能です`);
@@ -866,10 +866,10 @@ export function attackAll(state: GameState, playerId: 'player1' | 'player2'): Ga
   const updatedPlayer = baseState[playerId];
 
   // If opponent has common cards, battle them first
-  if (opponent.commonCards.length > 0) {
-    const battlesCount = Math.min(updatedPlayer.commonCards.length, opponent.commonCards.length);
-    let newPlayerCards = [...updatedPlayer.commonCards];
-    let newOpponentCards = [...opponent.commonCards];
+  if (opponent.unis.length > 0) {
+    const battlesCount = Math.min(updatedPlayer.unis.length, opponent.unis.length);
+    let newPlayerCards = [...updatedPlayer.unis];
+    let newOpponentCards = [...opponent.unis];
 
     for (let i = 0; i < battlesCount; i++) {
       newPlayerCards.shift();
@@ -878,8 +878,8 @@ export function attackAll(state: GameState, playerId: 'player1' | 'player2'): Ga
 
     let newState: GameState = {
       ...baseState,
-      [playerId]: { ...baseState[playerId], commonCards: newPlayerCards, commonGraveyard: [...baseState[playerId].commonGraveyard, ...Array(battlesCount).fill('Uni')] },
-      [opponentId]: { ...opponent, commonCards: newOpponentCards, commonGraveyard: [...opponent.commonGraveyard, ...Array(battlesCount).fill('Uni')] },
+      [playerId]: { ...baseState[playerId], unis: newPlayerCards, commonGraveyard: [...baseState[playerId].commonGraveyard, ...Array(battlesCount).fill('Uni')] },
+      [opponentId]: { ...opponent, unis: newOpponentCards, commonGraveyard: [...opponent.commonGraveyard, ...Array(battlesCount).fill('Uni')] },
     };
     newState = addLog(newState, `バトル！ ${battlesCount}体が相打ち → ユニ軍残り${newPlayerCards.length}体 / 相手残り${newOpponentCards.length}体`);
 
@@ -896,7 +896,7 @@ export function attackAll(state: GameState, playerId: 'player1' | 'player2'): Ga
   }
 
   // No opponent cards — direct attack
-  const totalDamage = updatedPlayer.commonCards.reduce((sum, c) => sum + c.attack, 0);
+  const totalDamage = updatedPlayer.unis.reduce((sum, c) => sum + c.attack, 0);
   const oppLifeBefore = opponent.life;
   let newState = applyDamage(baseState, opponentId, totalDamage, true);
   const oppLifeAfter = newState[opponentId].life;
@@ -1002,7 +1002,7 @@ export function canSummonCard(state: GameState, playerId: 'player1' | 'player2')
   if (!player.canPlayCards) return false;
   if (!player.canSummon) return false;
   if (player.summonedThisTurn) return false;
-  if (player.commonCards.length >= GAME_CONSTANTS.MAX_COMMON_CARDS) return false;
+  if (player.unis.length >= GAME_CONSTANTS.MAX_UNI_SLOTS) return false;
   return true;
 }
 
