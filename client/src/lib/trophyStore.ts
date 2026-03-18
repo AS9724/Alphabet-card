@@ -25,27 +25,34 @@ const TROPHY_LIST: Trophy[] = [
 const STORAGE_KEY = 'alphabet_card_trophies';
 
 export function getTrophies(): Trophy[] {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (!stored) return TROPHY_LIST;
-
     try {
-        const earnedIds: Record<string, string> = JSON.parse(stored);
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (!stored) return TROPHY_LIST;
+
+        const earnedIds = JSON.parse(stored);
+        if (!earnedIds || typeof earnedIds !== 'object' || Array.isArray(earnedIds)) return TROPHY_LIST;
+
         return TROPHY_LIST.map(t => ({
             ...t,
             earned: !!earnedIds[t.id],
             earnedDate: earnedIds[t.id]
         }));
     } catch (e) {
+        console.error('Failed to load trophies:', e);
         return TROPHY_LIST;
     }
 }
 
 export function saveTrophies(earnedTrophies: Trophy[]) {
-    const earnedData: Record<string, string> = {};
-    earnedTrophies.filter(t => t.earned).forEach(t => {
-        earnedData[t.id] = t.earnedDate || new Date().toISOString();
-    });
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(earnedData));
+    try {
+        const earnedData: Record<string, string> = {};
+        earnedTrophies.filter(t => t.earned).forEach(t => {
+            earnedData[t.id] = t.earnedDate || new Date().toISOString();
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(earnedData));
+    } catch (e) {
+        console.error('Failed to save trophies:', e);
+    }
 }
 
 export function checkAchievements(state: GameState, winnerId: 'player1' | 'player2'): Trophy[] {
@@ -85,7 +92,7 @@ export function checkAchievements(state: GameState, winnerId: 'player1' | 'playe
     check('collector', player.hand.length >= GAME_CONSTANTS.MAX_HAND_SIZE);
 
     // 7. Uni Swarm: 5 Uni
-    check('swarm', player.commonCards.length === 5);
+    check('swarm', player.unis.length === 5);
 
     // 8. Hand Destroyer: Opponent hand 0
     check('destroyer', opponent.hand.length === 0);

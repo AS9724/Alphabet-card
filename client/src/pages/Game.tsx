@@ -19,6 +19,7 @@ function EffectPopup({ card, onDone }: { card: CardLetter | null; onDone: () => 
 
   if (!card) return null;
   const def = CARD_DEFINITIONS[card];
+  if (!def) return null;
 
   return (
     <div className="effect-popup-overlay" onClick={onDone}>
@@ -136,6 +137,7 @@ function CardActionMenu({ card, canUse, canSummon, onUse, onSummon, onCancel, co
   cost: number;
 }) {
   const def = CARD_DEFINITIONS[card];
+  if (!def) return null;
   return (
     <div className="modal-overlay action-menu-overlay" onClick={onCancel}>
       <div className="action-menu animate-slide-up" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
@@ -176,13 +178,15 @@ function SelectionOverlay({ state, onResolve }: {
 
   if (state.type === 'QUEST') {
     const isReady = selected.length === 2;
+    const cards = Array.isArray(state.cards) ? state.cards : [];
     return (
       <div className="modal-overlay selection-overlay">
         <div className="selection-modal selection-modal--large animate-fade-in max-w-4xl max-h-[90vh] overflow-y-auto">
           <h2 className="text-xl font-black mb-4">Quest: デッキに戻す2枚を選択</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-2">
-            {state.cards.map((c: CardLetter, i: number) => {
+            {cards.map((c: CardLetter, i: number) => {
               const def = CARD_DEFINITIONS[c];
+              if (!def) return null;
               const isSelected = selected.includes(c);
               return (
                 <button
@@ -219,7 +223,7 @@ function SelectionOverlay({ state, onResolve }: {
   if (state.type === 'JOKER_SELECT' || state.type === 'MIRROR_SELECT') {
     const options = state.type === 'JOKER_SELECT'
       ? (Object.keys(CARD_DEFINITIONS) as CardLetter[])
-      : (state.cards as CardLetter[]);
+      : (Array.isArray(state.cards) ? state.cards : [] as CardLetter[]);
 
     const isReady = selected.length === 1;
 
@@ -232,6 +236,7 @@ function SelectionOverlay({ state, onResolve }: {
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-2">
             {options.map((c: CardLetter, i: number) => {
               const def = CARD_DEFINITIONS[c];
+              if (!def) return null;
               return (
                 <button
                   key={`${c}-${i}`}
@@ -490,7 +495,7 @@ export default function Game() {
           </div>
           <div className="applied-effects">
             {opponent.appliedEffects.map((e, i) => (
-              <span key={i} className={`effect-icon effect-icon--${e.card}`} title={CARD_DEFINITIONS[e.card].name}>
+              <span key={i} className={`effect-icon effect-icon--${e.card}`} title={CARD_DEFINITIONS[e.card]?.name || e.card}>
                 {e.card}
               </span>
             ))}
@@ -529,7 +534,7 @@ export default function Game() {
             {!player.canSummon && <span className="badge badge--purple">召喚不可</span>}
             {player.appliedEffects.length > 0 && (
               <span className="badge badge--blue">
-                {player.appliedEffects.map(e => CARD_DEFINITIONS[e.card].name).join(', ')}
+                {player.appliedEffects.map(e => CARD_DEFINITIONS[e.card]?.name || e.card).join(', ')}
               </span>
             )}
           </div>
@@ -577,7 +582,7 @@ export default function Game() {
           </div>
           <div className="applied-effects">
             {player.appliedEffects.map((e, i) => (
-              <span key={i} className={`effect-icon effect-icon--${e.card}`} title={CARD_DEFINITIONS[e.card].name}>
+              <span key={i} className={`effect-icon effect-icon--${e.card}`} title={CARD_DEFINITIONS[e.card]?.name || e.card}>
                 {e.card}
               </span>
             ))}
@@ -684,15 +689,15 @@ export default function Game() {
               <div className="gameover-stat"><span>あなた</span><span>{player.life} LP</span></div>
               <div className="gameover-stat"><span>AI</span><span>{opponent.life} LP</span></div>
 
-              {gameState.earnedTrophies.length > 0 && (
+              {Array.isArray(gameState.earnedTrophies) && gameState.earnedTrophies.length > 0 && (
                 <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
                   <div className="text-xs font-black text-yellow-700 uppercase mb-2 tracking-widest flex items-center gap-2">
                     <span className="text-lg">🏆</span> 新しいトロフィーを獲得！
                   </div>
                   <div className="space-y-1">
-                    {gameState.earnedTrophies.map(t => (
-                      <div key={t.id} className="text-sm font-bold flex items-center gap-2">
-                        <span className="text-yellow-600">★</span> {t.name}
+                    {gameState.earnedTrophies.filter((t: any) => t && typeof t === 'object').map((t: any) => (
+                      <div key={t?.id || Math.random()} className="text-sm font-bold flex items-center gap-2">
+                        <span className="text-yellow-600">★</span> {t?.name || 'Trophy'}
                       </div>
                     ))}
                   </div>
