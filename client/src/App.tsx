@@ -1,12 +1,19 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
-import { Route, Switch } from "wouter";
+import { Route, Router as WouterRouter, Switch } from "wouter";
+import { useHashLocation } from "wouter/use-hash-location";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { GameProvider } from "./contexts/GameContext";
 import Home from "./pages/Home";
 import Game from "./pages/Game";
+
+// A relative base (vite build --base=./) means the game sits in a subfolder of a
+// static site, where /game has no page of its own: route on the hash there.
+const locationHook = import.meta.env.BASE_URL.startsWith(".")
+  ? useHashLocation
+  : undefined;
 
 function Router() {
   // make sure to consider if you need authentication for certain routes
@@ -30,7 +37,9 @@ function App() {
         <GameProvider>
           <TooltipProvider>
             <Toaster />
-            <Router />
+            <WouterRouter hook={locationHook}>
+              <Router />
+            </WouterRouter>
           </TooltipProvider>
         </GameProvider>
       </ThemeProvider>

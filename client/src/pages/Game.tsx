@@ -51,7 +51,7 @@ function FieldCard({ attack, isOpponent, isAttacking }: { attack: number; isOppo
   return (
     <div className={`field-card ${isOpponent ? 'field-card--opp' : 'field-card--own'} ${isAttacking ? 'uni-attacking' : ''}`}>
       <div className="field-card-img-container">
-        <img src="/uni.webp" alt="Uni" className="field-card-img" />
+        <img src={`${import.meta.env.BASE_URL}uni.webp`} alt="Uni" className="field-card-img" />
       </div>
       <div className="field-card-label">ウニ</div>
       <div className="field-card-atk">{attack}</div>

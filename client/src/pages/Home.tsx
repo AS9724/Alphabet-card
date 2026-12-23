@@ -87,7 +87,7 @@ export default function Home() {
         {/* ── Uni Details ── */}
         <section className="mb-16 bg-black text-white p-8 rounded-2xl flex flex-col md:flex-row items-center gap-8 shadow-xl">
           <div className="w-32 h-44 border-4 border-white rounded-xl flex items-center justify-center bg-zinc-900 overflow-hidden shrink-0">
-            <img src="/uni.webp" alt="Uni" className="w-[80%] opacity-80" />
+            <img src={`${import.meta.env.BASE_URL}uni.webp`} alt="Uni" className="w-[80%] opacity-80" />
           </div>
           <div>
             <h2 className="text-2xl font-black mb-2 italic">ABOUT "Uni"</h2>
