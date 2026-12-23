@@ -150,10 +150,46 @@ function vitePluginManusDebugCollector(): Plugin {
   };
 }
 
-const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime(), vitePluginManusDebugCollector()];
+/** Adds the Umami analytics script only when it is configured */
+function vitePluginAnalytics(): Plugin {
+  let env: Record<string, string> = {};
+  return {
+    name: "analytics",
+    configResolved(config) {
+      env = config.env;
+    },
+    transformIndexHtml() {
+      const endpoint = env.VITE_ANALYTICS_ENDPOINT;
+      const websiteId = env.VITE_ANALYTICS_WEBSITE_ID;
+      if (!endpoint || !websiteId) return;
+      return [
+        {
+          tag: "script",
+          attrs: {
+            defer: true,
+            src: `${endpoint}/umami`,
+            "data-website-id": websiteId,
+          },
+          injectTo: "body",
+        },
+      ];
+    },
+  };
+}
 
+/** Development tooling only: the Manus runtime alone adds ~360 kB to index.html */
+const devOnly = (plugin: Plugin): Plugin => ({ ...plugin, apply: "serve" });
+
+// Must stay a plain object: server/_core/vite.ts spreads it
 export default defineConfig({
-  plugins,
+  plugins: [
+    react(),
+    tailwindcss(),
+    vitePluginAnalytics(),
+    devOnly(jsxLocPlugin()),
+    devOnly(vitePluginManusRuntime()),
+    devOnly(vitePluginManusDebugCollector()),
+  ],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "client", "src"),

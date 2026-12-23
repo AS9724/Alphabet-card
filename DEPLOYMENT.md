@@ -15,9 +15,11 @@
 ### 2. ビルド設定
 ホスティングサービスの管理画面で以下の設定を入力します。
 
-- **Build Command**: `npm run build`
-- **Output Directory**: `dist` (Viteのデフォルト)
-- **Install Command**: `npm install`
+- **Build Command**: `npx vite build`
+- **Output Directory**: `dist/public`
+- **Install Command**: `npm install --legacy-peer-deps`（pnpm の場合は `pnpm install`）
+
+Vercel では Build Command と Output Directory は `vercel.json` に設定済みです。
 
 ### 3. 環境変数 (必要に応じて)
 現在、このゲームは純粋なフロントエンドアプリケーションとして動作するため、特別な環境変数の設定は不要です。
@@ -27,12 +29,12 @@
 
 ```bash
 # ビルドの実行
-npm run build
+npx vite build
 
 # ローカルでのプレビュー
-npm run preview
+npx vite preview
 ```
 
 ## 注意事項
-- `public/uni.png` などの静的資産が正しく読み込まれていることを確認してください。
+- `client/public/uni.webp` などの静的資産が正しく読み込まれていることを確認してください。
 - ブラウザのキャッシュが原因で古いUIが表示される場合は、シークレットモードで確認してください。
