@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>政党チェーン経営（試作）</title>
+<meta name="claude:search" content="A Japanese management sim that runs a political party like a restaurant chain (経営シミュレーション). Time flows with pause and fast-forward while the player opens offices in 47 prefectures, hires staff, develops policies from three stacked ingredients and watches members, donations and charts grow until election day. Yellow campaign-poster look with a map of Japan.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="img/owl_icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top"></header>
+<main>
+  <section id="board"><div id="todo" aria-live="polite"></div><div id="map"></div><div id="ticker" aria-live="polite"></div></section>
+  <section id="side"><nav id="tabs"></nav><div id="panel"></div></section>
+</main>
+<footer id="bar"></footer>
+<dialog id="dlg"><div id="sheet"></div></dialog>
+<script src="map.js"></script>
+<script src="data.js"></script>
+<script src="rules.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>だるま大解散</title>
+<meta name="claude:search" content="ブラウザで遊べる約2分の選挙カードゲーム。毎週3枚から1枚めくって票と風を伸ばし、炎上する前に自分で解散を決め、11ブロックの開票をタイミングよく止めて465議席の過半数を目指す。赤いだるまと黄色い放射線の選挙ポスター風。チキンレース、デッキ構築風、ドパガキ系カジュアルゲーム。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@700;900&display=swap">
+<style>
+:root{color-scheme:light;--y:#ffd21f;--y2:#ffc400;--red:#e5261d;--dred:#a80f12;--ink:#1c1010;--w:#fffdf5;--blue:#1438c9;--night:#0d1f86;--gold:#ffcf33;--d:"Dela Gothic One","Hiragino Kaku Gothic StdN","Yu Gothic",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:var(--ink);background:var(--y);font:700 16px/1.45 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#bg{position:fixed;inset:0;overflow:hidden;z-index:-1;background:var(--y);transition:background .5s}
+#bg i{position:absolute;left:50%;top:40%;width:260vmax;height:260vmax;margin:-130vmax;background:repeating-conic-gradient(var(--ray,#ffc400) 0 7.5deg,transparent 7.5deg 15deg);animation:spin 90s linear infinite}
+body.hot #bg{background:#ff9d1c;--ray:#ff8412}body.fire #bg{background:#ff5a2b;--ray:#ee3d1c}
+body.night #bg{background:var(--night);--ray:#142a9e}body.lose #bg{background:#59606e;--ray:#646c7b}
+@keyframes spin{to{transform:rotate(360deg)}}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;user-select:none;-webkit-user-select:none}
+:focus-visible{outline:4px solid var(--blue);outline-offset:2px}body.night :focus-visible{outline-color:#fff}
+#app{min-height:100%;max-width:1000px;margin:auto;padding:10px 16px 16px;display:flex;flex-direction:column}
+.d,.d *{font-weight:400}h1,h2,.d{font-family:var(--d);font-weight:400;margin:0;line-height:1.1}
+svg{display:block;max-width:100%}
+.big{font-family:var(--d);font-weight:400;font-size:24px;line-height:1.2;color:#fff;background:var(--red);border:3px solid var(--ink);border-radius:18px;min-height:64px;padding:10px 20px;box-shadow:0 6px 0 var(--ink);width:100%;transition:transform .06s,box-shadow .06s}
+.big:active{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}.big:disabled{background:#c9b98a;color:#6d6040}
+.big small{display:block;font:700 14px/1.3 "M PLUS Rounded 1c",sans-serif}
+.sub{background:var(--w);border:3px solid var(--ink);border-radius:14px;min-height:48px;padding:6px 8px;box-shadow:0 4px 0 var(--ink);font-weight:900;white-space:nowrap;font-size:15px}
+.sub:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+a.sub{display:grid;place-items:center;color:inherit;text-decoration:none}
+/* 表紙 */
+.title{flex:1;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.title h1{font-size:clamp(46px,14vw,92px);color:var(--red);-webkit-text-stroke:10px var(--w);paint-order:stroke fill;filter:drop-shadow(0 5px 0 var(--ink));margin-top:8px;white-space:nowrap}
+.title .pic{flex:1;width:100%;max-width:620px;min-height:250px;position:relative}
+.title .pic svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.title form{position:relative;width:100%;max-width:440px;display:grid;gap:12px}
+.name{display:flex;gap:8px;align-items:stretch}.name input{flex:1;background:var(--w);border:3px solid var(--ink);border-radius:14px;padding:6px 12px;height:50px;font-weight:900;font-size:18px;width:100%}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.lead{margin:0;font-weight:900;font-size:17px;background:var(--ink);color:#fff;padding:4px 14px;border-radius:99px}
+.rec{margin:0;font-size:15px}
+/* 選挙戦 */
+.camp{flex:1;display:grid;gap:9px;grid-template-rows:auto minmax(150px,1fr) auto auto auto}
+.hud{background:var(--w);border:3px solid var(--ink);border-radius:18px;padding:8px 14px 10px}
+.hud .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px;font-weight:900}
+.seats{font-size:44px;line-height:1;color:var(--red)}.seats small{font-size:18px;color:var(--ink)}
+.bar{position:relative;height:18px;border-radius:9px;background:#e9dfc3;overflow:hidden;margin-top:6px}
+.bar b{position:absolute;inset:0 auto 0 0;background:var(--red);transition:width .4s cubic-bezier(.2,1.6,.4,1)}
+.bar u{position:absolute;top:0;bottom:0;width:3px;background:var(--ink);left:50.1%}
+.stage{position:relative;display:grid;place-items:center;background:none;padding:0;width:100%;min-height:150px}
+.stage svg.dar{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transform:scale(var(--z,.8));transform-origin:50% 100%;transition:transform .35s cubic-bezier(.2,1.8,.4,1)}
+.stage.hit svg.dar g.all{animation:hit .16s}
+@keyframes hit{40%{transform:scale(1.08,.9)}}g.all{transform-origin:150px 270px}
+.fire g.all{animation:sh .12s infinite}@keyframes sh{50%{transform:translate(2px,-1px) rotate(.8deg)}}
+.fl{font-weight:400}.pow{font-weight:400;position:absolute;z-index:1;pointer-events:none;left:0;top:0;text-align:left;font-family:var(--d);line-height:1.15}
+.pow span{display:block;font:900 13px/1.2 "M PLUS Rounded 1c",sans-serif}.pow.r{left:auto;right:0;text-align:right}
+.pow b{font-weight:400;font-size:23px}.pow.r b{color:var(--blue)}
+.tap{position:absolute;bottom:0;left:0;pointer-events:none;font-size:13px;font-weight:900;background:var(--w);border-radius:99px;padding:2px 10px;border:2px solid var(--ink)}
+.mix{position:absolute;bottom:0;right:0;pointer-events:none;display:flex;gap:3px}.mix i{width:24px;height:24px;border-radius:50%;border:2px solid var(--ink);background:#fff8;padding:2px;opacity:.45}.mix i.on{opacity:1}
+.heat{display:flex;align-items:center;gap:10px;background:var(--ink);color:#fff;border-radius:14px;padding:6px 14px;font-weight:900;font-size:14px}
+.heat .bar{flex:1;margin:0;background:#4b3636;height:14px}.heat .bar b{background:linear-gradient(90deg,#ffd21f,#ff7a00 45%,#ff2a1a)}.heat strong{font:400 24px/1 var(--d);min-width:62px;text-align:right}
+.team{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.team>*{height:44px;border:2px dashed #1c101066;border-radius:12px;display:flex;align-items:center;gap:4px;font-size:13px;line-height:1.1;font-weight:900;overflow:hidden}
+.team .on{background:var(--w);border:2px solid var(--ink)}.team svg{flex:none;width:32px;height:32px}.team .on{padding:0 2px;text-align:left;cursor:pointer;width:100%;color:inherit}
+.team>:not(.on){justify-content:center;opacity:.7}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.card{position:relative;background:var(--w);border:3px solid var(--ink);border-radius:16px;padding:0 0 8px;min-height:186px;display:flex;flex-direction:column;align-items:center;box-shadow:0 5px 0 var(--ink);animation:deal .32s backwards cubic-bezier(.2,1.5,.4,1);overflow:hidden;text-align:center}
+.card:nth-child(2){animation-delay:.06s}.card:nth-child(3){animation-delay:.12s}
+@keyframes deal{from{transform:translateY(60px) rotate(8deg);opacity:0}}
+.card:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.card.go{animation:go .32s forwards ease-in}@keyframes go{to{transform:translateY(-46vh) scale(.2) rotate(-20deg);opacity:0}}.card.no{animation:no .25s forwards}@keyframes no{to{opacity:0;transform:translateY(40px)}}
+.card .pic{width:100%;height:78px;display:grid;place-items:center;background:var(--c);border-bottom:3px solid var(--ink)}
+.card .pic svg{height:64px;width:64px}.card .pic svg.face{height:74px;width:74px;align-self:end}
+.card .v{flex:1;display:grid;place-content:center;font:400 27px/1.05 var(--d);color:var(--red);padding:4px 2px}.card .v small{font:900 13px/1.2 "M PLUS Rounded 1c",sans-serif;color:var(--ink)}.card .v.s{font-size:19px;color:var(--blue)}.card .v.c{font-size:22px;color:#0a6a72}
+.card .h{display:flex;justify-content:center;flex-wrap:wrap;gap:2px;min-height:18px;padding:0 4px}.card .h i{width:11px;height:15px;background:#ff5a1f;border:2px solid var(--ink);border-radius:60% 0 60% 60%;transform:rotate(-45deg) scale(.85)}.card .h em{font:900 13px/1.3 "M PLUS Rounded 1c",sans-serif;color:#0a6a72}
+.card .tag{position:absolute;top:5px;left:5px;font-size:13px;line-height:1.3;font-weight:900;background:var(--ink);color:#fff;border-radius:6px;padding:0 6px;z-index:1}
+.card.r2{background:#fff0a8}.card.r3{background:#ffd9f0}.card.r2 .tag{background:#b35900}.card.r3 .tag{background:#c4007a}
+.card.r2::after,.card.r3::after{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 44%,#fffc 50%,transparent 56%);animation:shine 1.5s infinite;pointer-events:none}
+@keyframes shine{from{transform:translateX(-70%)}to{transform:translateX(70%)}}
+.fl{position:fixed;z-index:30;font-family:var(--d);pointer-events:none;color:var(--red);-webkit-text-stroke:5px #fff;paint-order:stroke fill;white-space:nowrap;animation:fl .8s forwards cubic-bezier(.1,.9,.4,1)}
+@keyframes fl{0%{transform:translate(-50%,0) scale(.4)}25%{transform:translate(-50%,-26px) scale(1.15)}100%{transform:translate(-50%,-74px);opacity:0}}
+/* 割り込み */
+#cut{position:fixed;inset:0;z-index:40;display:none;place-items:center;overflow:hidden;background:#1c1010aa}
+#cut.on{display:grid;grid-template-columns:100%}#cut div{width:130vw;padding:26px 15vw;text-align:center;background:var(--red);color:#fff;border-block:6px solid var(--ink);transform:rotate(-5deg);animation:slam .28s cubic-bezier(.2,1.7,.4,1)}
+#cut.gold div{background:var(--gold);color:var(--ink)}#cut.dark div{background:var(--ink)}#cut.blue div{background:var(--blue)}
+@keyframes slam{from{transform:rotate(-5deg) scale(2.6);opacity:0}}
+#cut h2{font-size:clamp(38px,12vw,84px);word-break:keep-all}#cut p{margin:8px 0 0;font-weight:900;font-size:18px}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:35}
+.shake{animation:shake .35s}@keyframes shake{20%{transform:translate(-9px,5px)}45%{transform:translate(8px,-6px)}70%{transform:translate(-5px,-3px)}}
+/* 開票 */
+.vote{flex:1;display:flex;flex-direction:column;gap:12px;color:#fff;background:none;text-align:center}
+.vote .live{display:flex;justify-content:space-between;align-items:center;font-weight:900;font-size:15px}.live em{font-style:normal;background:var(--red);border-radius:6px;padding:2px 10px}
+.hemi{position:relative;max-width:640px;width:100%;margin:auto}.hemi circle{fill:#3c53c4;transition:fill .15s}.hemi circle.on{fill:#ff4a38}
+.hemi .c{position:absolute;left:0;right:0;bottom:0;line-height:1}.hemi .c b{font:400 clamp(48px,15vw,92px)/1 var(--d);color:var(--gold)}.hemi .c span{display:block;font-size:14px;font-weight:900}
+.block{font-family:var(--d);font-weight:400;font-size:clamp(24px,7vw,36px);line-height:1.2}.block small{display:block;font:900 15px/1.4 "M PLUS Rounded 1c",sans-serif;color:#cdd6ff}
+.meter{position:relative;height:62px;border:4px solid #fff;border-radius:16px;background:#26389f;overflow:hidden}
+.meter i{position:absolute;top:0;bottom:0;background:#ff4a38}.meter i.p{background:var(--gold)}
+.meter b{position:absolute;top:-4px;bottom:-4px;width:8px;margin-left:-4px;background:#fff;border-inline:2px solid var(--ink);left:0;will-change:transform}
+.vote .big{min-height:88px;font-size:30px;border-color:#fff;box-shadow:0 6px 0 #060f4a}
+.res{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:3px;height:34px}.res i{background:#26389f;border-radius:5px;position:relative;overflow:hidden}.res i b{position:absolute;inset:auto 0 0;background:#ff4a38}.res i.q2 b{background:var(--gold)}
+.vote .sub{color:var(--ink);font-size:14px;align-self:center}
+/* 結果 */
+.end{flex:1;display:flex;flex-direction:column;gap:12px;justify-content:center;width:100%;max-width:560px;margin:auto}
+.paper{background:var(--w);border:3px solid var(--ink);box-shadow:0 7px 0 var(--ink);padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;animation:slam2 .4s cubic-bezier(.2,1.4,.4,1)}@keyframes slam2{from{transform:scale(1.5) rotate(9deg);opacity:0}}
+.paper header{grid-column:1/-1;display:flex;justify-content:space-between;border-bottom:3px double var(--ink);padding-bottom:5px;font-weight:900;font-size:14px}
+.paper h2{font-size:clamp(24px,7vw,44px);align-self:center;word-break:auto-phrase}.paper .rk{font:400 clamp(58px,17vw,92px)/1 var(--d);color:var(--red);transform:rotate(-8deg);align-self:center}
+.paper svg.dar{height:clamp(120px,40vw,170px);width:clamp(112px,36vw,150px);grid-row:span 2}.paper .num{font:400 clamp(42px,13vw,56px)/1 var(--d);white-space:nowrap}.paper .num small{font-size:20px}
+.paper p{margin:0;font-weight:900}.paper .ft{grid-column:1/-1;border-top:2px solid var(--ink);padding-top:7px;font-size:14px}
+.near{background:var(--ink);color:#fff;border-radius:12px;padding:8px 14px;text-align:center;font-weight:900;margin:0}
+dialog{border:4px solid var(--ink);border-radius:20px;background:var(--w);color:var(--ink);max-width:520px;width:calc(100% - 32px);padding:20px;max-height:88vh;overflow:auto}dialog::backdrop{background:#1c1010bb}
+dialog h2{font-size:26px;margin-bottom:8px}dialog h3{margin:14px 0 2px;font-size:18px;font-weight:900}dialog p,dialog ul{margin:0;padding-left:0}dialog li{display:flex;justify-content:space-between;border-top:1px solid #1c101033;padding:4px 0}
+.sr{position:absolute;top:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-height:700px){.card{min-height:166px}.card .pic{height:64px}.card .pic svg,.card .pic svg.face{height:56px;width:56px}.seats{font-size:34px}.camp{gap:7px}.title .pic{min-height:190px}}
+@media(min-width:800px){.camp{grid-template-columns:minmax(0,5fr) minmax(0,6fr);grid-template-rows:auto auto 1fr auto;column-gap:26px;align-content:center;max-height:680px;margin-block:auto;width:100%}.stage{grid-column:1;grid-row:1/5;min-height:480px}.card{min-height:236px}.card .pic{height:92px}.card .pic svg{height:80px;width:80px}.card .pic svg.face{height:89px;width:89px}.card .v{font-size:36px}.card .v.s{font-size:24px}.pow b{font-size:32px}.cards{align-items:center}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:380px){.sub{font-size:14px;padding-inline:4px}}
+</style></head><body>
+<div id="bg"><i></i></div><main id="app"></main><canvas id="fx"></canvas>
+<div id="cut" aria-hidden="true"><div><h2></h2><p></p></div></div><p class="sr" id="say" aria-live="polite"></p>
+<dialog id="help" aria-labelledby="hh"><h2 id="hh" tabindex="-1" autofocus style="outline:0">遊び方</h2>
+<h3>毎週1枚めくる</h3><p>カードの大きな数字が、増える議席です。下の炎の数だけ炎上率が上がります。1週目は仲間選び、12週で任期満了です。</p>
+<h3>炎上する前に解散する</h3><p>4週目からは、画面の炎上率がそのまま「次の1枚で炎上する確率」です。炎上すると票が2割に減り、そのまま選挙になります。しずめるカードだけは炎上しません。</p>
+<h3>開票で止める</h3><p>動く針を赤で止めれば当確、金で止めれば圧勝です。圧勝が続くと議席が上乗せされます。</p>
+<h3>役</h3><p>同じ分野の政策を続けると票が1.5倍、2倍と伸びます。4分野をそろえると風が1.5倍。5週目と9週目は黄金週間で、レアが出やすくなります。</p>
+<h3>称号</h3><ul id="ranks"></ul><p style="margin-top:12px"><button class="big" id="hc">わかった</button></p></dialog>
+<script>
+// だるま大解散 ルール部分(画面なしで動く)
+const BLOCKS=[['北海道',20],['東北',33],['北関東',52],['南関東',59],['東京',49],['北陸信越',28],['東海',54],['近畿',73],['中国',27],['四国',16],['九州',54]];
+const TOTAL=465,MAJ=233,WEEKS=12,SLOTS=4;
+const CATS={k:'経済',l:'くらし',g:'外交',x:'奇策'};
+const RAR=['ふつう','レア','激レア','伝説'];
+// [名前, 分野, レア度]
+const POLICY=[
+['全国民に焼肉券','k',0],['ガチャ税の廃止','k',0],['レシートで宝くじ','k',0],['お年玉を年4回に','k',1],['国営たこ焼き屋','k',1],['国の借金をリボ払い','k',2],['油田、ほりあてる','k',3],
+['花粉の根絶','l',0],['月曜日の午前を廃止','l',0],['給食に毎日プリン','l',0],['満員電車に全席こたつ','l',1],['週休3日、昼寝つき','l',1],['家事は全部ロボが担当','l',2],['週休5日制','l',3],
+['首脳会談はサウナで','g',0],['寿司外交','g',0],['世界おにぎり条約','g',0],['時差をなくす交渉','g',1],['国連本部を熱海に','g',1],['宇宙人と国交樹立','g',2],['世界平和(ガチ)','g',3],
+['国会をeスポーツ化','x',0],['総理を日替わり制に','x',0],['ヤジは俳句に限る','x',0],['首都を毎年抽選','x',1],['AI大臣を任命','x',1],['国会議事堂を変形合体','x',2],['日本列島、南へ移動','x',3]];
+const WIND=[['駅前でゲリラライブ',0],['商店街で全員と握手',0],['踊ってみた動画',0],['討論会で完全論破',1],['選挙カーを三階建てに',1],['国民的アニメに出演',2],['神風、吹く',3]];
+const COOL=[['深々と謝罪会見',0],['領収書を全公開',0],['滝に打たれる',1],['記憶にございません',2],['新しい元号級の話題',3]];
+const BET=[
+{n:'出どころ不明の献金',d:'票が2倍',f:'v2',heat:14,r:1},
+{n:'怪文書をばらまく',d:'風が1.5倍',f:'w15',heat:12,r:1},
+{n:'全財産を一点買い',d:'五分五分で票が3倍か半分',f:'coin',heat:4,r:2}];
+const PEOPLE={
+idol:{e:'バズ×3',s:'アイドル',n:'元アイドル',d:'演説が3倍バズる'},heir:{e:'毎週+票',s:'三世',n:'三世議員',d:'毎週、票が12%増える'},teach:{e:'くらし×2',s:'教師',n:'熱血教師',d:'くらし政策の票が2倍'},
+ceo:{e:'経済×2',s:'起業家',n:'若手起業家',d:'経済政策の票が2倍'},dipl:{e:'外交×2',s:'外交官',n:'元外交官',d:'外交政策の票が2倍'},live:{e:'奇策×2',s:'配信者',n:'人気配信者',d:'奇策の票が2倍'},
+sec:{e:'炎上−3割',s:'秘書',n:'敏腕秘書',d:'炎上率の上がり方が3割減'},seer:{e:'レア↑',s:'占い師',n:'占い師',d:'レアが出やすくなる'},sumo:{e:'演説×3',s:'力士',n:'元力士',d:'演説の票が3倍'},
+cat:{e:'毎週+風',s:'駅長',n:'ねこ駅長',d:'毎週、風が0.4増える'},ann:{e:'当確↑',s:'アナ',n:'元アナウンサー',d:'開票の当確ゾーンが広がる'},wres:{e:'盾1回',s:'レスラー',n:'覆面レスラー',d:'炎上を一度だけ防ぐ'}};
+const PK=Object.keys(PEOPLE);
+const SCANDAL=['秘書のプリンを無断で食べた疑惑','公用車でラーメン屋を十軒はしご','裏アカウントで自作ポエムを連投','「趣味は読書」、実は漫画だけ','だるまの中身が空洞だと発覚','演説の原稿、ぜんぶAI製','握手会に影武者を派遣','会食でからあげに無断レモン','座右の銘が毎週ちがう','支持率を電卓で盛った疑い'];
+const has=(S,id)=>S.team.includes(id);
+function rnd(S){S.seed=(S.seed+0x6D2B79F5)|0;let t=S.seed;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}
+const pick=(S,a)=>a[Math.floor(rnd(S)*a.length)];
+function newRun(seed,daily){const S={phase:'camp',seed:seed|0,daily:daily||'',turn:0,votes:3000,wind:1,heat:0,team:[],chain:0,last:'',set:[],hand:[],energy:10,shield:0,burst:'',peak:0};
+ S.lean=BLOCKS.map(()=>0.85+rnd(S)*0.3);deal(S);return S}
+const golden=S=>S.turn===4||S.turn===8;
+function rarity(S){let x=rnd(S)*100-(S.turn*0.8)-(has(S,'seer')?14:0);if(golden(S))x-=42;return x<3?3:x<13?2:x<40?1:0}
+function make(S){
+ const w={p:50,w:21,c:S.heat>12?15:5,h:S.team.length<SLOTS?13:0,g:S.turn>1?9:0};if(S.turn===0){w.p=w.w=w.c=w.g=0;w.h=1}
+ let x=rnd(S)*Object.values(w).reduce((a,b)=>a+b),t;for(t in w){x-=w[t];if(x<0)break}
+ if(t==='h'){const id=pick(S,PK.filter(k=>!has(S,k)));return{t,id,n:PEOPLE[id].n,d:PEOPLE[id].d,r:1,heat:S.turn?3:0}}
+ if(t==='g'){const b=pick(S,BET);return{t,n:b.n,d:b.d,f:b.f,heat:b.heat,r:b.r}}
+ let r=rarity(S);
+ if(t==='c'){const c=pick(S,COOL.filter(c=>c[1]===r));return{t,n:c[0],r,heat:-[10,16,28,60][r]}}
+ if(t==='w'){const c=pick(S,WIND.filter(c=>c[1]===r));return{t,n:c[0],r,w:[.6,1.1,2.2,5][r],heat:[4,6,8,10][r]}}
+ const c=pick(S,POLICY.filter(c=>c[2]===r));return{t,n:c[0],c:c[1],r,v:Math.round(5000*Math.pow(1.5,S.turn)*[1,1.9,4,10][r]/100)*100,heat:[4,6,8,10][r]}}
+function deal(S){S.hand=[];let g=0;while(S.hand.length<3&&g++<200){const c=make(S);if(!S.hand.some(h=>h.n===c.n))S.hand.push(c)}}
+const heatOf=(S,c)=>c.heat>0&&has(S,'sec')?Math.round(c.heat*.7):c.heat;
+const DOUBLE={l:'teach',k:'ceo',g:'dipl',x:'live'};
+function gainOf(S,c){if(c.t!=='p')return 0;const ch=S.last===c.c?S.chain:0;return Math.round(c.v*(has(S,DOUBLE[c.c])?2:1)*(1+.5*ch))}
+// 次の1枚で炎上する確率(%)。最初の3週は安全
+const risk=S=>S.turn<3?0:S.heat;
+// カードを1枚使う。戻り値は起きたことの一覧
+function play(S,i){const c=S.hand[i],ev=[];
+ if(c.t!=='c'&&rnd(S)*100<risk(S)){
+  if(has(S,'wres')&&!S.shield){S.shield=1;S.heat=Math.round(S.heat/2);ev.push(['guard'])}
+  else{S.burst=pick(S,SCANDAL);S.votes=Math.round(S.votes*.2);S.wind=Math.max(1,S.wind*.7);ev.push(['burst']);return ev}}
+ if(c.t==='p'){const g=gainOf(S,c);S.votes+=g;S.chain=S.last===c.c?S.chain+1:1;S.last=c.c;ev.push(['votes',g,S.chain]);
+  if(!S.set.includes(c.c))S.set.push(c.c);if(S.set.length===4){S.set=[];S.wind*=1.5;ev.push(['four'])}}
+ if(c.t==='w'){S.wind+=c.w;ev.push(['wind',c.w])}
+ if(c.t==='h'){S.team.push(c.id);ev.push(['team',c.id])}
+ if(c.f==='v2'){S.votes*=2;ev.push(['mul','票が2倍!'])}
+ if(c.f==='w15'){S.wind*=1.5;ev.push(['mul','風が1.5倍!'])}
+ if(c.f==='coin'){const ok=rnd(S)<.5;S.votes*=ok?3:.5;ev.push(['mul',ok?'大当たり! 票が3倍':'はずれ… 票が半分',!ok])}
+ S.heat=Math.max(0,Math.min(95,S.heat+heatOf(S,c)));
+ if(has(S,'heir'))S.votes*=1.12;if(has(S,'cat'))S.wind+=.4;
+ S.votes=Math.round(S.votes);S.energy=10;S.turn++;
+ if(S.turn<WEEKS)deal(S);else S.hand=[];return ev}
+function speech(S,r){if(S.energy<=0)return null;S.energy--;const buzz=r<(has(S,'idol')?.21:.07);const g=Math.round(Math.max(60,S.votes*.004)*(buzz?10:1)*(has(S,'sumo')?3:1));S.votes+=g;return{g,buzz}}
+const shareOf=(v,w)=>Math.pow(Math.max(0,Math.min(1,(Math.log10(v*w)-3.4)/5.9)),1.55);
+const share=S=>shareOf(S.votes,S.wind);
+// そのカードを使うと予測議席がいくつ動くか(カードの大きな数字)
+function deltaOf(S,c){let v=S.votes,w=S.wind;if(c.t==='p'){v+=gainOf(S,c);if(S.set.length===3&&!S.set.includes(c.c))w*=1.5}else if(c.t==='w')w+=c.w;else if(c.f==='v2')v*=2;else if(c.f==='w15')w*=1.5;else return null;
+ return Math.max(1,predict({...S,votes:v,wind:w})-predict(S))}
+const blockBase=(S,i)=>Math.min(BLOCKS[i][1],BLOCKS[i][1]*share(S)*S.lean[i]);
+const predict=S=>Math.round(BLOCKS.reduce((a,_,i)=>a+blockBase(S,i),0));
+const zone=S=>has(S,'ann')?1.35:1;
+// q: 2=圧勝 1=当確 0=取りこぼし
+function count(S,i,q,combo){const m=q===2?1.12+.03*Math.min(combo,6):q?1:.6;return Math.max(0,Math.min(BLOCKS[i][1],Math.round(blockBase(S,i)*m)))}
+const RANKS=[[465,'SSS','全議席制覇','国会が、だるまで埋まった'],[310,'SS','三分の二の覇者','なんでも通る、なんでも'],[261,'S','絶対安定多数','全委員会を押さえる磐石ぶり'],[233,'A','政権交代','だるま、総理の椅子に座る'],[100,'B','野党第一党','次こそ、と全員が言っている'],[51,'C','物申す野党','不信任案を単独で出せる'],[5,'D','国政政党','政党要件、ぎりぎりで満たす'],[1,'E','ひとり会派','会議室が広い'],[0,'F','泡沫だるま','供託金は返ってこない']];
+const rankOf=n=>RANKS.find(r=>n>=r[0]);
+
+</script>
+<script>{
+const $=s=>document.querySelector(s),app=$('#app'),sleep=t=>new Promise(r=>setTimeout(r,t));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const fmt=n=>{n=Math.round(n);return n>=1e8?(n/1e8).toFixed(n>=1e9?0:1)+'億':n>=1e6?Math.round(n/1e4).toLocaleString()+'万':n>=1e4?(n/1e4).toFixed(1)+'万':n.toLocaleString()};
+const DB=(()=>{let d={};try{d=JSON.parse(localStorage.getItem('daruma-daikaisan')||'{}')}catch(e){}return d})();
+const save=()=>{try{localStorage.setItem('daruma-daikaisan',JSON.stringify(DB))}catch(e){}};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const A=['もちもち','ねむねむ','全力','元祖','深夜の','ごきげん','からあげ','二度寝','まるまる','焼きたて'],B=['党','の会','新党','連合','同盟'];
+const rname=()=>A[Math.random()*A.length|0]+B[Math.random()*B.length|0];
+if(!DB.party)DB.party='もちもち党';
+const party=()=>DB.party||'もちもち党';
+let S=null,busy=false,raf=0;
+
+/* 音 */
+let ac;const tone=(f,t=.1,type='square',v=.08,at=0,to)=>{if(DB.mute)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,n);if(to)o.frequency.exponentialRampToValueAtTime(to,n+t);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+t);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+t)}catch(e){}};
+const buzz=p=>{try{if(!DB.mute)navigator.vibrate?.(p)}catch(e){}};
+const sfx={tap:n=>tone(300+n*45,.06,'triangle',.14),coin:n=>{tone(988*Math.pow(1.06,n),.07);tone(1319*Math.pow(1.06,n),.16,'square',.07,.07)},don:()=>{tone(150,.35,'sine',.5,0,42);tone(90,.2,'triangle',.3,0,40)},wind:()=>[523,659,784].forEach((f,i)=>tone(f,.12,'triangle',.15,i*.05)),cool:()=>tone(900,.3,'sine',.14,0,350),boom:()=>{tone(400,.9,'sawtooth',.18,0,45);tone(70,.8,'sine',.5,0,30)},miss:()=>tone(220,.3,'sawtooth',.09,0,90),good:n=>[660,880].forEach((f,i)=>tone(f*Math.pow(1.05,n),.1,'square',.07,i*.06)),perf:n=>[784,988,1319,1568].forEach((f,i)=>tone(f*Math.pow(1.05,n),.13,'square',.07,i*.05)),fan:()=>[523,523,523,698,880,784,880,1047].forEach((f,i)=>tone(f,i===7?.6:.15,'square',.09,[0,.12,.24,.36,.52,.68,.8,.92][i]))};
+
+/* 紙吹雪 */
+const cv=$('#fx'),cx=cv.getContext('2d');let ps=[],running=false;
+const size=()=>{cv.width=innerWidth;cv.height=innerHeight};size();addEventListener('resize',size);
+function burst(x,y,n,cols=['#e5261d','#fff','#ffcf33','#1438c9'],sp=9){if(calm)return;for(let i=0;i<n&&ps.length<500;i++){const a=Math.random()*6.3,v=Math.random()*sp+2;ps.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-sp*.6,s:5+Math.random()*8,c:cols[i%cols.length],r:a,l:55+Math.random()*45})}if(!running){running=true;requestAnimationFrame(step)}}
+function step(){cx.clearRect(0,0,cv.width,cv.height);ps=ps.filter(p=>p.l-->0&&p.y<cv.height+20);for(const p of ps){p.vy+=.3;p.vx*=.985;p.x+=p.vx;p.y+=p.vy;p.r+=.17;cx.save();cx.translate(p.x,p.y);cx.rotate(p.r);cx.fillStyle=p.c;cx.fillRect(-p.s/2,-p.s/3,p.s,p.s*.6*Math.abs(Math.cos(p.r))+1);cx.restore()}if(ps.length)requestAnimationFrame(step);else running=false}
+function float(t,x,y,s=26,c=''){const e=document.createElement('b');e.className='fl';e.textContent=t;e.style.cssText=`left:${Math.max(120,Math.min(innerWidth-120,x))}px;top:${y}px;font-size:${s}px;${c&&'color:'+c}`;document.body.append(e);setTimeout(()=>e.remove(),800)}
+const mid=e=>{const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
+async function cut(t,p,c='',ms=1100){const e=$('#cut');e.className='';e.querySelector('h2').textContent=t;e.querySelector('p').textContent=p;void e.offsetWidth;e.className='on '+c;$('#say').textContent=t+' '+p;app.classList.remove('shake');void app.offsetWidth;app.classList.add('shake');await sleep(ms);e.className=''}
+
+/* 絵 */
+function daruma({eyes=1,heat=0,name='',sad=0}={}){const n=esc(name),L=[...name].length;
+return `<svg class="dar" viewBox="0 0 300 290" aria-hidden="true"><defs><radialGradient id="dg" cx=".36" cy=".26" r=".85"><stop offset="0" stop-color="#ff5a40"/><stop offset=".55" stop-color="#e5261d"/><stop offset="1" stop-color="#a80f12"/></radialGradient><clipPath id="dc"><path d="M150 14C64 14 18 78 18 160c0 74 46 114 132 114s132-40 132-114C282 78 236 14 150 14Z"/></clipPath></defs>
+<ellipse cx="150" cy="274" rx="118" ry="12" fill="#1c101040"/><g class="all">
+${heat>45?'<g fill="#ff7a00"><path d="M60 60C40 20 74 6 66-22c30 18 34 46 26 72Z"/><path d="M128 30c-20-34 14-46 14-74 26 26 38 48 22 78Z"/><path d="M212 54c-10-30 20-38 14-68 30 22 34 58 10 82Z"/></g><g fill="#ffd21f"><path d="M70 58c-10-20 8-28 4-42 16 12 18 26 12 44Z"/><path d="M138 30c-8-18 6-24 6-40 14 16 16 28 10 42Z"/><path d="M220 58c-4-16 10-20 8-34 14 12 16 28 6 42Z"/></g>':''}
+<path d="M150 14C64 14 18 78 18 160c0 74 46 114 132 114s132-40 132-114C282 78 236 14 150 14Z" fill="url(#dg)" stroke="#1c1010" stroke-width="7"/>
+<g clip-path="url(#dc)"><path d="M10 240c60 32 220 32 280 0v50H10Z" fill="#7d080c" opacity=".55"/><g fill="none" stroke="#ffcf33" stroke-width="6" stroke-linecap="round"><path d="M34 188c14-18 34-10 32 6-2 12-18 12-18 2"/><path d="M266 188c-14-18-34-10-32 6 2 12 18 12 18 2"/><path d="M40 214c10 14 22 22 36 28M260 214c-10 14-22 22-36 28"/></g>
+<path d="M8 46Q150 76 292 46v30Q150 106 8 76Z" fill="#fffdf5" stroke="#1c1010" stroke-width="5"/><circle cx="150" cy="77" r="13" fill="#e5261d"/></g>
+<path d="M150 96c-24-14-94-10-98 42-3 40 40 56 98 56s101-16 98-56c-4-52-74-56-98-42Z" fill="#ffe3c2" stroke="#1c1010" stroke-width="6"/>
+<path d="M66 ${sad?122:112}q34-${sad?22:14} 66 ${sad?-6:12}M234 ${sad?122:112}q-34-${sad?22:14}-66 ${sad?-6:12}" fill="none" stroke="#1c1010" stroke-width="13" stroke-linecap="round"/>
+<g fill="#fff" stroke="#1c1010" stroke-width="5"><circle cx="103" cy="143" r="22"/><circle cx="197" cy="143" r="22"/></g>
+${eyes>0?'<circle cx="197" cy="143" r="12" fill="#1c1010"/><circle cx="201" cy="138" r="4" fill="#fff"/>':''}${eyes>1?'<circle cx="103" cy="143" r="12" fill="#1c1010"/><circle cx="107" cy="138" r="4" fill="#fff"/>':''}
+<path d="M143 152q7 9 14 0" fill="none" stroke="#1c1010" stroke-width="5" stroke-linecap="round"/><path d="${sad?'M126 182q24-20 48 0':heat>45?'M124 170h52v10q-26 10-52 0Z':'M122 168q28 24 56 0'}" fill="${heat>45&&!sad?'#fff':'none'}" stroke="#1c1010" stroke-width="6" stroke-linecap="round"/>
+<path d="M80 176q-14 8-24 2M88 184q-10 12-24 10M220 176q14 8 24 2M212 184q10 12 24 10" stroke="#1c1010" stroke-width="5" fill="none" stroke-linecap="round"/>
+${heat>18?'<path d="M246 96c12 18 14 26 4 32-12 4-18-8-4-32Z" fill="#7fd6ff" stroke="#1c1010" stroke-width="4"/>':''}
+<path d="M48 214Q150 244 252 214l6 28Q150 276 42 242Z" fill="#fffdf5" stroke="#1c1010" stroke-width="5" stroke-linejoin="round"/><path id="dp" d="M54 240Q150 268 246 240" fill="none"/><text font-weight="400" style="font-family:var(--d)" font-size="${Math.min(25,190/Math.max(L,1))}" fill="#1c1010" text-anchor="middle"><textPath href="#dp" startOffset="50%">${n}</textPath></text></g></svg>`}
+const H={// 髪(後ろ, 前)
+idol:['#ff7ab8','M10 34C6 8 54 8 50 34l4 14H42V28H18v20H6Z','M16 27Q30 10 44 27 30 21 16 27Z'],heir:['#2b2320','','M15 28C12 8 50 8 45 28 40 18 28 22 24 17 22 23 18 22 15 28Z'],teach:['#5a3214','','M14 26 12 14l7 3 4-9 7 6 8-7 3 9 8-1-4 11Q30 14 14 26Z'],ceo:['#3b3b46','','M15 27C10 10 46 4 46 26 40 24 38 16 34 17 26 18 18 18 15 27Z'],dipl:['#c8c8d2','','M14 30C10 10 50 10 46 30L43 22Q30 14 17 22Z'],live:['#29c4b7','M12 32C8 10 52 10 48 32v14H12Z','M15 28C14 8 46 8 45 28L38 21 34 27 28 20 22 27Z'],sec:['#241a3a','M30 5a8 8 0 1 1 .1 0ZM14 34C10 10 50 10 46 34Z','M15 27C14 8 46 8 45 27Q38 14 15 27Z'],seer:['#6b2fb5','M9 50C4 4 56 4 51 50Z','M14 28Q30 14 46 28V16Q30 4 14 16Z'],sumo:['#15110f','M25 8h10v6H25Z','M14 24C16 8 44 8 46 24Q30 14 14 24Z'],ann:['#7a3b1d','M12 40C6 8 54 8 48 40Z','M15 28C12 8 48 8 45 28 42 20 34 16 24 17 20 19 17 22 15 28Z']};
+function face(id){const bg={idol:'#ffd0e6',heir:'#b9d4ff',teach:'#ffc39a',ceo:'#c6f0c2',dipl:'#cfe3e8',live:'#d9ccff',sec:'#ffe08a',seer:'#d6b8ff',sumo:'#f7d7a8',cat:'#a8e4ff',ann:'#ffd9b8',wres:'#ffe25a'}[id],k='stroke="#1c1010" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
+let s=`<svg class="face" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="29" fill="${bg}"/>`;
+if(id==='cat')return s+`<path d="M12 60c0-16 36-16 36 0Z" fill="#1438c9" ${k}/><path d="M12 22 14 8l12 7h8l12-7 2 14c4 20-6 27-18 27S8 42 12 22Z" fill="#fff" ${k}/><path d="M34 15l12-7 2 14c-6 2-12-1-14-7Z" fill="#f08a24"/><path d="M14 17Q30 1 46 17l-3 4H17Z" fill="#1438c9" ${k}/><circle cx="30" cy="13" r="3" fill="#ffcf33"/><circle cx="23" cy="31" r="3"/><circle cx="37" cy="31" r="3"/><path d="M26 37q2 4 4 0 2 4 4 0M8 33l8 2M8 40l8-2M52 33l-8 2M52 40l-8-2" fill="none" ${k}/></svg>`;
+const big=id==='sumo';
+if(id==='wres')return s+`<path d="M4 60c0-18 52-18 52 0Z" fill="#e9b68c" ${k}/><path d="M13 28C11 8 49 8 47 28c0 14-8 22-17 22S13 42 13 28Z" fill="#1438c9" ${k}/><path d="M30 12l5 10h-10Z" fill="#ffcf33"/><path d="M16 27q6-6 12 3-8 6-12-3ZM44 27q-6-6-12 3 8 6 12-3Z" fill="#fff" ${k}/><circle cx="23" cy="28" r="2"/><circle cx="37" cy="28" r="2"/><path d="M23 39h14q-2 6-7 6t-7-6Z" fill="#e9b68c" ${k}/></svg>`;
+const[c,b,f]=H[id],suit={idol:'#ff4a9a',sumo:'#f0c29a',teach:'#e5261d',seer:'#3a1470',live:'#1c1010',ann:'#fffdf5'}[id]||'#283a63';
+s+=(b?`<path d="${b}" fill="${c}" ${k}/>`:'')+`<path d="${big?'M2 60c0-20 56-20 56 0Z':'M8 60c0-15 44-15 44 0Z'}" fill="${suit}" ${k}/>`+(/heir|ceo|dipl|sec/.test(id)?`<path d="M23 47h14l-7 11Z" fill="#fff"/><path d="M28 49h4l1 9h-6Z" fill="#e5261d"/>`:'')+`<path d="M15 27c0-20 30-20 30 0 0 ${big?'18-6 22-15 22S15 45':'15-7 21-15 21S15 42'} 15 27Z" fill="#ffdcb8" ${k}/><path d="${f}" fill="${c}" ${k}/><circle cx="24" cy="32" r="2.4"/><circle cx="36" cy="32" r="2.4"/><path d="M${id==='heir'?'27 41h6':'25 39q5 5 10 0'}" fill="none" ${k}/><g fill="#ff8a7a88"><circle cx="19" cy="37" r="2.6"/><circle cx="41" cy="37" r="2.6"/></g>`;
+s+={sec:`<g fill="none" ${k}><circle cx="24" cy="32" r="5.5"/><circle cx="36" cy="32" r="5.5"/></g>`,ceo:`<path d="M18 29h11v6H18ZM31 29h11v6H31Z" fill="#1c1010" ${k}/>`,live:`<path d="M12 32C12 4 48 4 48 32" fill="none" stroke="#e5261d" stroke-width="4"/><path d="M8 26h7v13H8ZM45 26h7v13h-7Z" fill="#e5261d" ${k}/>`,idol:`<path d="M43 10l3 5 6 1-4 4 1 6-6-3-5 3 1-6-4-4 6-1Z" fill="#ffcf33" ${k}/>`,seer:`<path d="M30 11l4 5-4 5-4-5Z" fill="#29c4b7" ${k}/>`,dipl:`<path d="M24 38q6-5 12 0-6 3-12 0Z" fill="#c8c8d2" ${k}/>`,ann:`<path d="M46 58V46" stroke="#1c1010" stroke-width="4"/><circle cx="46" cy="44" r="5" fill="#6b6b78" ${k}/>`,teach:`<path d="M14 25Q30 14 46 25" fill="none" stroke="#fff" stroke-width="4"/>`}[id]||'';return s+'</svg>'}
+const ic=p=>`<svg viewBox="0 0 60 60" aria-hidden="true"><g stroke="#1c1010" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="#fff">${p}</g></svg>`;
+const I={k:ic('<circle cx="30" cy="33" r="23" fill="#b57a00"/><circle cx="30" cy="28" r="23" fill="#ffcf33"/><path d="M21 16l9 12 9-12M30 28v16M21 30h18M21 37h18" fill="none" stroke-width="4"/>'),l:ic('<path d="M12 28v26h36V28"/><path d="M5 31 30 8l25 23Z" fill="#e5261d"/><path d="M25 54V38h10v16Z" fill="#8a4a1c"/><path d="M42 12h6v10" fill="none"/>'),g:ic('<circle cx="30" cy="30" r="24" fill="#5cc3ff"/><path d="M14 18c8-8 16-6 16 0s-6 4-6 10-8 6-14 2M34 34c8-6 16-2 18 4-4 8-10 12-14 12-2-6-8-10-4-16Z" fill="#3aa655"/>'),x:ic('<path d="M30 3l6 13 14-6-5 14 12 6-12 6 5 14-14-5-6 13-6-13-14 5 5-14-12-6 12-6-5-14 14 6Z" fill="#ff5fa8"/><path d="M33 16 20 33h9l-2 12 13-17h-9Z" fill="#ffcf33"/>'),
+w:ic('<path d="M6 24h32a8 8 0 1 0-8-8M6 34h42a7 7 0 1 1-7 7M6 44h20a6 6 0 1 1-6 6" fill="none" stroke="#1c1010" stroke-width="10"/><path d="M6 24h32a8 8 0 1 0-8-8M6 34h42a7 7 0 1 1-7 7M6 44h20a6 6 0 1 1-6 6" fill="none" stroke="#fff" stroke-width="5"/>'),c:ic('<path d="M30 4C44 24 50 32 50 40a20 18 0 0 1-40 0C10 32 16 24 30 4Z" fill="#5cc3ff"/><path d="M19 40q1 9 10 10" fill="none" stroke="#fff" stroke-width="4"/>'),bet:ic('<path d="M10 20 30 9l20 11v22L30 53 10 42Z"/><path d="M10 20l20 11 20-11M30 31v22" fill="none"/><circle cx="30" cy="20" r="4" fill="#e5261d" stroke="none"/><g fill="#1c1010" stroke="none"><circle cx="17" cy="32" r="2.6"/><circle cx="23" cy="42" r="2.6"/><circle cx="37" cy="42" r="2.6"/><circle cx="43" cy="32" r="2.6"/><circle cx="40" cy="37" r="2.6"/></g>')};
+const COL={k:'#ffe99a',l:'#ffc7a3',g:'#bfe6ff',x:'#e2ccff',w:'#8fb4ff',c:'#bff0f0',h:'#fff',bet:'#c5bda9'};
+
+/* 表紙 */
+const mini=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M0-40C-30-40-40-18-40 4c0 26 16 36 40 36S40 30 40 4C40-18 30-40 0-40Z" fill="#e5261d" stroke="#1c1010" stroke-width="5"/><path d="M0-12c-8-6-28-4-28 12S-12 18 0 18s28-2 28-18S8-18 0-12Z" fill="#ffe3c2" stroke="#1c1010" stroke-width="4"/><circle cx="-12" cy="2" r="6" fill="#fff" stroke="#1c1010" stroke-width="3"/><circle cx="12" cy="2" r="5" fill="#1c1010"/></g>`;
+function title(){S=null;busy=false;cancelAnimationFrame(raf);document.body.className='';const dd=DB.daily&&DB.daily.d===today()?DB.daily.s:null;
+app.innerHTML=`<section class="title"><h1>だるま大解散</h1><p class="lead">めくるか、解散か。2分で天下とり</p>
+<div class="pic"><svg viewBox="0 0 620 330" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><g stroke="#1c1010" stroke-width="5" stroke-linejoin="round"><path d="M-40 330V200h170v-30h110v-46h26V96h20V74h48v22h20v28h26v46h110v30h170v130Z" fill="#fffdf5"/><path d="M266 96 286 74h48l20 22ZM240 124h140l-26-28H266ZM130 170h110v-20H130ZM380 170h110v-20H380Z" fill="#8fb4ff"/><path d="M310 74V34" /><path d="M312 34h36v22h-36Z" fill="#fff"/></g><circle cx="330" cy="45" r="7" fill="#e5261d"/><g fill="#1438c9">${[-20,16,52,88,160,200,410,446,520,556,592,628].map(x=>`<path d="M${x} 222h18v70h-18Z"/>`).join('')}</g>
+<g transform="translate(152 6) scale(1.06)" id="hero">${daruma({name:party()})}</g>${[[20,300,.8],[92,312,1],[536,312,1],[606,300,.8]].map(a=>mini(...a)).join('')}</svg></div>
+<form><label class="sr" for="party">党の名前</label><div class="name"><input id="party" maxlength="8" autocomplete="off" value="${esc(DB.party)}"><button type="button" class="sub" id="dice">名前ガチャ</button></div>
+<button class="big">出馬する</button><div class="row"><button type="button" class="sub" id="daily">${dd===null?'今日の選挙':'今日の記録 '+dd+'議席'}</button><button type="button" class="sub" id="how">遊び方</button><button type="button" class="sub" id="snd" aria-pressed="${!DB.mute}">${DB.mute?'音なし':'音あり'}</button></div></form>
+<p class="rec">${DB.plays?`最高 <b>${DB.best}議席</b>(${rankOf(DB.best)[2]})/出馬 ${DB.plays}回`:'過半数は233議席。まずは5議席の国政政党から'}</p></section>`;
+const inp=$('#party'),upd=()=>{DB.party=inp.value.trim();save();$('#hero').innerHTML=daruma({name:party()});heroSize()};
+const heroSize=()=>{const s=$('#hero svg');s.setAttribute('width',300);s.setAttribute('height',290);s.style.position='static'};heroSize();
+inp.oninput=upd;$('#dice').onclick=()=>{inp.value=rname();upd();sfx.tap(5)};
+$('form').onsubmit=e=>{e.preventDefault();start(Math.random()*2**31|0)};
+$('#daily').onclick=()=>{const t=today();let h=7;for(const c of t)h=Math.imul(h,31)+c.charCodeAt()|0;start(h,t)};
+$('#how').onclick=()=>$('#help').showModal();$('#snd').onclick=e=>{DB.mute=!DB.mute;save();e.target.textContent=DB.mute?'音なし':'音あり';e.target.setAttribute('aria-pressed',!DB.mute);sfx.coin(0)}}
+$('#ranks').innerHTML=RANKS.map(r=>`<li><span>${r[1]} ${r[2]}</span><b>${r[0]}議席</b></li>`).join('');$('#hc').onclick=()=>$('#help').close();
+async function start(seed,daily){S=newRun(seed,daily);camp();sfx.don();busy=true;await cut('出馬!','まずは仲間を1人えらぼう','',900);busy=false}
+
+/* 選挙戦 */
+function cardHTML(c,i){const h=heatOf(S,c),chain=c.t==='p'&&S.last===c.c?S.chain+1:0,d=deltaOf(S,c);
+const v=d!==null?`+${d}<small>議席</small>`:c.t==='c'?`炎上<br>−${-h}`:c.t==='h'?PEOPLE[c.id].e:'×3か½';
+const four=c.t==='p'&&S.set.length===3&&!S.set.includes(c.c);
+return `<button class="card r${c.t==='h'?0:c.r}" data-i="${i}" aria-label="${c.n} ${d!==null?'予測+'+d+'議席':c.d||''} 炎上率${h}" style="--c:${COL[c.t==='p'?c.c:c.t==='g'?'bet':c.t]}"><span class="tag">${four?'四方よし':chain>1?chain+'連':c.t==='h'?'仲間':c.t==='g'?'賭け':c.r?RAR[c.r]:c.t==='c'?'鎮火':c.t==='w'?'風':CATS[c.c]}</span><span class="pic">${c.t==='h'?face(c.id):I[c.t==='p'?c.c:c.t==='g'?'bet':c.t]}</span><span class="v ${c.t==='h'?'s':c.t==='c'?'c':''}">${v}</span><span class="h">${h>0?'<i></i>'.repeat(Math.ceil(h/4)):'<em>安全</em>'}</span></button>`}
+function mood(){document.body.className=risk(S)>45?'hot fire':risk(S)>20?'hot':''}
+function camp(){mood();app.innerHTML=`<section class="camp"><div class="hud"><div class="t"><span id="wk"></span><span>過半数 233</span></div><div class="t"><span class="d seats"><small>予測 </small><span id="pr"></span><small> 議席</small></span><span id="rk" style="text-align:right"></span></div><div class="bar"><b id="pb"></b><u></u></div></div>
+<button class="stage" id="stage" aria-label="だるまを連打して演説する"><span id="dw"></span><span class="pow"><span>票</span><b id="vo"></b></span><span class="pow r"><span>風</span><b id="wi"></b></span><span class="tap" id="en"></span><span class="mix" id="mix"></span></button>
+<div class="heat"><span>炎上率</span><div class="bar"><b id="hb"></b></div><strong id="hp"></strong></div><div class="team" id="team"></div><div class="cards" id="cards"></div><button class="big" id="dis"></button></section>`;
+$('#stage').onclick=talk;$('#dis').onclick=dissolve;$('#cards').onclick=e=>{const b=e.target.closest('.card');if(b)choose(+b.dataset.i)};$('#team').onclick=e=>{const b=e.target.closest('.on');if(b)float(b.dataset.d,innerWidth/2,mid(b)[1],20,'#1438c9')};cards();hud()}
+function cards(){$('#cards').innerHTML=S.hand.map(cardHTML).join('')}
+function hud(){const p=predict(S),r=risk(S);$('#wk').textContent=S.turn>=WEEKS?'任期満了':`${S.turn+1}週目 / ${WEEKS}週${golden(S)?' 黄金週間!':''}`;$('#pr').textContent=p;$('#rk').textContent=rankOf(p)[2];$('#pb').style.width=p/4.65+'%';$('#vo').textContent=fmt(S.votes);$('#wi').textContent='×'+S.wind.toFixed(1);$('#hb').style.width=S.heat+'%';$('#hp').textContent=S.turn<3?'安全':r+'%';
+$('#en').textContent=S.energy?`連打で演説 あと${S.energy}`:'演説は来週まで休み';$('#mix').innerHTML=Object.keys(CATS).map(k=>`<i class="${S.set.includes(k)?'on':''}">${I[k]}</i>`).join('');
+$('#dw').innerHTML=daruma({name:party(),heat:r});$('#stage').style.setProperty('--z',.72+Math.min(1,p/400)*.26);
+$('#team').innerHTML=[0,1,2,3].map(i=>{const t=S.team[i];return t?`<button class="on" data-d="${PEOPLE[t].d}" aria-label="${PEOPLE[t].n} ${PEOPLE[t].d}">${face(t)}<span>${PEOPLE[t].s}</span></button>`:'<div>空席</div>'}).join('');
+const d=$('#dis');d.disabled=!S.turn;d.innerHTML=S.turn?`いま解散する!<small>${p>=MAJ?'過半数いける':'過半数まであと'+(MAJ-p)+'議席'}</small>`:'仲間を1人えらぼう';mood()}
+function talk(e){if(busy||!S)return;const r=speech(S,Math.random());const st=$('#stage');if(!r){sfx.miss();return}st.classList.remove('hit');void st.offsetWidth;st.classList.add('hit');let[x,y]=mid(st);if(e.clientX){x=e.clientX;y=e.clientY}
+float((r.buzz?'バズった! +':'+')+fmt(r.g),x+(Math.random()*50-25),y-20,r.buzz?26:20,r.buzz?'#1438c9':'');if(r.buzz){sfx.wind();burst(x,y,26);buzz(40)}else{sfx.tap(10-S.energy);buzz(8)}hud()}
+async function choose(i){if(busy||!S||!S.hand[i])return;busy=true;const c=S.hand[i],p0=predict(S);document.querySelectorAll('.card').forEach((b,j)=>{b.classList.add(j===i?'go':'no');b.disabled=true});tone(500,.15,'sine',.1,0,1200);const ev=play(S,i);await sleep(300);
+const st=$('#stage'),[x,y]=mid(st);if(ev[0]?.[0]!=='burst'&&c.t!=='h')setTimeout(()=>float('「'+c.n+'」',innerWidth/2,y+78,19,'#1c1010'),60);
+for(const e of ev){if(e[0]==='burst'){sfx.boom();buzz([80,40,200]);burst(x,y,90,['#ff7a00','#ffd21f','#1c1010','#e5261d'],14);await cut('大炎上!!',S.burst,'dark',1900);await cut('不信任案、可決','票が2割に激減。このまま総選挙へ','',1500);return toVote()}
+if(e[0]==='guard'){await cut('身代わり!','覆面レスラーが炎上を受け止めた','blue',1100)}
+if(e[0]==='votes'){sfx.coin(e[2]);float('+'+Math.max(1,predict(S)-p0)+'議席',x,y-30,34+Math.min(5,e[2])*5);burst(x,y,14+c.r*24);buzz(20);if(e[2]>1)setTimeout(()=>float(CATS[c.c]+' '+e[2]+'連!',x,y+34,30,'#1438c9'),160)}
+if(e[0]==='wind'){sfx.wind();float('風 +'+e[1],x,y-30,38,'#1438c9');burst(x,y,14+c.r*24,['#fff','#8fb4ff','#1438c9'])}
+if(e[0]==='team'){sfx.wind();float(PEOPLE[e[1]].n+' 参戦!',x,y-20,26,'#1438c9');burst(x,y,20)}
+if(e[0]==='mul'){e[2]?sfx.miss():sfx.perf(0);float(e[1],x,y-20,28)}
+if(e[0]==='four'){hud();sfx.perf(3);burst(x,y,80);await cut('四方よし!','4分野そろって、風が1.5倍','gold',950)}}
+if(c.t==='c'){sfx.cool();float('しずまった',x,y-20,30,'#0a6a72')}
+hud();if(c.r===3&&c.t!=='h'){app.classList.add('shake');setTimeout(()=>app.classList.remove('shake'),350)}
+const p=predict(S);if(p0<MAJ&&p>=MAJ){sfx.fan();burst(x,y,120);await cut('過半数、見えた!','ここで解散するか、もっと欲張るか','gold',1300)}
+if(S.turn>=WEEKS){await sleep(400);await cut('任期満了','12週を走りきった。いざ総選挙','blue',1500);return toVote()}
+if(golden(S)){sfx.wind();await cut('黄金週間','今週はレアが出やすい!','gold',900)}
+if(S.turn===3)float('ここから炎上あり!',innerWidth/2,y+50,26);
+cards();busy=false}
+async function dissolve(){if(busy||!S||!S.turn)return;busy=true;sfx.don();setTimeout(sfx.don,220);buzz([50,60,120]);burst(innerWidth/2,innerHeight/2,120,undefined,15);await cut('解 散!!','万歳! 万歳! 万歳!','',1500);toVote()}
+
+/* 開票 */
+const DOTS=(()=>{const rows=11,o=[],rad=[...Array(rows)].map((_,i)=>86+i*11.6),sum=rad.reduce((a,b)=>a+b);let left=TOTAL;rad.forEach((r,i)=>{const n=i===rows-1?left:Math.round(TOTAL*r/sum);left-=n;for(let j=0;j<n;j++){const a=Math.PI*(1-j/(n-1));o.push([210+Math.cos(a)*r,212-Math.sin(a)*r,-a])}});return o.sort((a,b)=>a[2]-b[2])})();
+let shown=0,N=null;const sumWon=()=>S.won.reduce((a,b)=>a+b[0],0);
+function toVote(){S.phase='vote';S.won=[];S.combo=0;vote();nextBlock()}
+function vote(){document.body.className='night';shown=sumWon();
+app.innerHTML=`<section class="vote"><div class="live"><em>開票速報</em><span>${esc(party())}</span><span id="cnt"></span></div><div class="hemi"><svg viewBox="0 0 420 220" aria-hidden="true">${DOTS.map(([x,y],i)=>`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.4"${i<shown?' class="on"':''}/>`).join('')}<path d="M210 2v116" stroke="#fff" stroke-width="2" stroke-dasharray="5 4"/></svg><div class="c"><b id="tot">${shown}</b><span id="need"></span></div></div>
+<div class="block" id="blk"></div><div class="meter" id="met"><i id="zg"></i><i class="p" id="zp"></i><b id="nd"></b></div><button class="big" id="hit">当確を打つ!</button><div class="res" id="res"></div><button class="sub" id="auto">残りはおまかせ</button></section>`;
+$('#hit').onpointerdown=e=>{e.preventDefault();stop()};$('#hit').onclick=e=>{if(!e.detail)stop()};$('#met').onpointerdown=()=>stop();$('#auto').onclick=()=>auto();res();need()}
+const need=()=>{$('#need').textContent=shown>=MAJ?'議席 過半数を突破!':'議席 過半数まで '+(MAJ-shown);$('#cnt').textContent=`${S.won.length} / 11`};
+const res=()=>{$('#res').innerHTML=BLOCKS.map((b,i)=>{const w=S.won[i];return `<i class="${w&&w[1]===2?'q2':''}" title="${b[0]}"><b style="height:${w?w[0]/b[1]*100:0}%"></b></i>`}).join('')};
+function nextBlock(){const i=S.won.length;if(i>=11)return finish();cancelAnimationFrame(raf);const z=zone(S),g=.17*z,p=.045*z,c=.26+rnd(S)*.48,per=1700-i*70;N={i,c,g,p,per,t0:performance.now(),x:0};busy=false;
+$('#blk').innerHTML=`${BLOCKS[i][0]}<small>定数 ${BLOCKS[i][1]}${S.combo>1?` / 圧勝${S.combo}連続中`:''}</small>`;const st=(e,a)=>{e.style.left=(c-a)*100+'%';e.style.width=a*200+'%'};st($('#zg'),g);st($('#zp'),p);
+const nd=$('#nd');const loop=t=>{const q=((t-N.t0)%per+per)%per/per;N.x=q<.5?q*2:2-q*2;nd.style.left=N.x*100+'%';raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)}
+async function stop(force){if(busy||!S||S.phase!=='vote'||!N)return;busy=true;cancelAnimationFrame(raf);const d=Math.abs(N.x-N.c),q=force??(d<=N.p+.006?2:d<=N.g+.004?1:0),i=N.i,w=count(S,i,q,S.combo);S.combo=q===2?S.combo+1:0;const was=shown;S.won.push([w,q]);res();
+const[x,y]=mid($('#met'));if(q===2){sfx.perf(S.combo);float('圧勝! '+w+'議席',x,y-128,38,'#b35900');burst(x,y,50+S.combo*12);buzz([30,30,60])}else if(q){sfx.good(i);float('当確! '+w+'議席',x,y-128,32);burst(x,y,20);buzz(30)}else{sfx.miss();float('接戦… '+w+'議席',x,y-128,26,'#59606e');buzz(80)}
+await fill(sumWon(),force===undefined?420:160);if(was<MAJ&&shown>=MAJ){sfx.fan();for(let k=0;k<3;k++)burst(innerWidth*(.2+.3*k),innerHeight*.35,90,undefined,14);await cut('過半数突破!!',party()+'、政権交代へ','gold',1500)}else await sleep(force===undefined?260:60);
+if(S&&S.phase==='vote')nextBlock()}
+function fill(to,ms){return new Promise(r=>{const cs=document.querySelectorAll('.hemi circle'),from=shown,t0=performance.now();let lt=0;const f=t=>{const k=Math.max(0,Math.min(1,(t-t0)/ms)),n=Math.round(from+(to-from)*k);while(shown<n)cs[shown++].classList.add('on');$('#tot').textContent=shown;if(t-lt>55&&shown<to){lt=t;tone(500+shown*2.2,.04,'square',.04)}if(k<1)requestAnimationFrame(f);else{need();r()}};requestAnimationFrame(f)})}
+async function auto(){if(busy)return;const me=S;$('#auto').disabled=$('#hit').disabled=true;while(S===me&&S.phase==='vote'&&S.won.length<11){if(!busy)await stop(1);await sleep(30)}}
+async function finish(){cancelAnimationFrame(raf);N=null;busy=true;S.total=sumWon();S.phase='end';const old=DB.best||0;S.isBest=S.total>old;S.old=old;DB.best=Math.max(old,S.total);DB.plays=(DB.plays||0)+1;if(S.daily&&(!DB.daily||DB.daily.d!==S.daily))DB.daily={d:S.daily,s:S.total};save();await sleep(500);end(true)}
+
+/* 結果 */
+function end(fresh){busy=false;const t=S.total,r=rankOf(t),win=t>=MAJ,up=[...RANKS].reverse().find(a=>a[0]>t);document.body.className=win?'':t<51?'lose':'hot';
+const near=up?`あと${up[0]-t}議席で「${up[2]}」`:'これ以上の議席は、この国にない';
+const txt=`だるま大解散${S.daily?'('+S.daily+' 今日の選挙)':''}\n${party()}、${t}議席で【${r[1]} ${r[2]}】\n${S.burst?'敗因「'+S.burst+'」':S.turn+'週目に解散'}\n${S.won.map(w=>'□△◎'[w[1]]).join('')}\n#だるま大解散`;
+app.innerHTML=`<section class="end"><article class="paper"><header><span>だるま新聞</span><span>${S.burst?'炎上解散':S.turn>=WEEKS?'任期満了':S.turn+'週目に解散'}</span><span>号外</span></header><h2>${r[2]}</h2><div class="rk" aria-label="ランク ${r[1]}">${r[1]}</div><div><p><span class="num"><span id="en2">${t}</span><small> 議席</small></span></p><p>${r[3]}</p>${S.isBest?'<p style="color:var(--red)">自己最高を更新!</p>':`<p>自己最高 ${DB.best}議席</p>`}</div>${daruma({eyes:win?2:1,sad:!win,name:party()})}<p class="ft">${S.burst?'敗因は「'+S.burst+'」。':''}${win?'もう片方の目が入りました。':'片目のまま、次の選挙へ。'}仲間は${S.team.map(k=>PEOPLE[k].n).join('、')}。</p></article>
+<p class="near">${near}</p><button class="big" id="again">もう一回!</button><div class="row"><button class="sub" id="copy">結果をコピー</button><a class="sub" target="_blank" rel="noopener" href="https://x.com/intent/post?text=${encodeURIComponent(txt)}&url=${encodeURIComponent(location.origin+location.pathname)}">Xに投稿</a><button class="sub" id="home">表紙へ</button></div></section>`;
+$('#say').textContent=`${t}議席 ${r[2]}`;$('#again').onclick=()=>start(Math.random()*2**31|0);$('#home').onclick=title;
+$('#copy').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(txt);b.textContent='コピーしました'}catch(_){const a=document.createElement('textarea');a.value=txt;a.readOnly=true;a.setAttribute('aria-label','結果の文章');a.style.cssText='width:100%;height:130px;font-size:16px';b.parentNode.after(a);a.select();b.textContent='下の文を選択'}};
+if(fresh){win?(sfx.fan(),[.2,.5,.8].forEach((k,i)=>setTimeout(()=>burst(innerWidth*k,innerHeight*.3,110,undefined,14),i*260))):sfx.don()}scrollTo(0,0)}
+
+addEventListener('keydown',e=>{if(e.target.matches('input,textarea')||$('#help').open||e.repeat||!S||e.ctrlKey||e.metaKey)return;if(S.phase==='camp'){if('123'.includes(e.key))choose(e.key-1);if(e.key==='d')dissolve()}else if(S.phase==='vote'&&e.key===' '){e.preventDefault();stop()}});
+const boot=d=>{const s=d&&d.S;if(!s||!s.phase)return title();S=s;if(S.phase==='camp'){if(S.burst||S.turn>=WEEKS)return toVote();camp()}else if(S.phase==='vote'){vote();nextBlock()}else end()};
+const hot=window.claude?.hot;hot?.snapshot(()=>({S}));hot?.ready?hot.ready(boot):boot(hot?.data);
+window.__g=()=>({S,busy,N});
+}</script></body></html>

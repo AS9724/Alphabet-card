@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>PoliParty 再構築版</title>
+<meta name="claude:search" content="A Japanese political-party strategy game (選挙シミュレーション). The player starts with one seat, takes three actions a week by picking picture tiles and tapping a map of Japan split into eleven blocks, builds policies from three stacked ingredients like a burger, shelves them in sets, and sees each week how much support money every policy earned, and tries to win a 233-seat majority through repeated general elections. Yellow campaign-poster look with an owl adviser. A turn-based election simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="img/owl_icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top"></header>
+<main>
+  <section id="board">
+    <div id="owl"><img src="img/owl_icon.png" alt="戦略本部のフクロウ" width="56" height="56"><div class="say"><p id="advice" aria-live="polite"></p><div id="do"></div></div></div>
+    <div id="map"></div>
+    <p id="key"></p>
+  </section>
+  <section id="side">
+    <div id="poster"></div>
+    <div id="tray"></div>
+  </section>
+</main>
+<footer id="bar"></footer>
+<dialog id="dlg"><div id="sheet"></div></dialog>
+<script src="map.js"></script>
+<script src="data.js"></script>
+<script src="rules.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

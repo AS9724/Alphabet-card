@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>{{name}}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">{{meta}}
+<meta name="theme-color" content="#8fd0ee">
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1c1712;--ply:#e5bf85;--post:#b98a4e;--red:#d9241c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;color:var(--ink);font:500 16px/1.6 "Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;background:linear-gradient(#8fd0ee,#dff2f6 520px) #dff2f6;overflow-x:clip;display:flex;flex-direction:column}
+h1,h2,p,ul{margin:0;padding:0}
+main{flex:1;width:min(1180px,100% - 32px);margin:clamp(20px,4vw,48px) auto 0;position:relative}
+main::before,main::after{content:"";position:absolute;z-index:-1;top:40px;bottom:-60px;width:26px;background:linear-gradient(90deg,#c99a5c,var(--post) 60%,#94692f)}
+main::before{left:9%}main::after{right:9%}
+.board{background:repeating-linear-gradient(92deg,#0000 0 38px,#a8713012 38px 41px,#0000 41px 97px,#a8713018 97px 99px),var(--ply);border:10px solid var(--post);border-radius:4px;box-shadow:0 14px 0 -4px #0002}
+header{background:#fff;padding:clamp(16px,2.6vw,28px) clamp(16px,3vw,36px);border-bottom:4px solid var(--ink);display:flex;flex-wrap:wrap;gap:8px 32px;align-items:center;justify-content:space-between}
+h1{font:400 clamp(30px,5.4vw,52px)/1.1 "Dela Gothic One","Hiragino Kaku Gothic StdN",sans-serif}
+header p{max-width:27em;font-weight:700}
+ul{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+li{border:solid #7d572a55;border-width:0 2px 2px 0;padding:clamp(10px,1.8vw,22px)}
+li:nth-child(3n){border-right-color:#0000}li:nth-last-child(-n+3){border-bottom-color:#0000}
+a{display:flex;flex-direction:column;height:100%;color:inherit;text-decoration:none;background:#fff;position:relative;box-shadow:0 3px 6px #5a3a1255;transition:transform .15s}
+a:hover{transform:translateY(-4px) rotate(-.6deg)}a:focus-visible{outline:4px solid var(--red);outline-offset:3px}
+img{display:block;width:100%;height:auto}
+.no{position:absolute;left:-8px;top:-8px;width:38px;height:38px;border-radius:50%;background:#fff;border:3px solid var(--ink);display:grid;place-items:center;font:900 18px/1 "Zen Kaku Gothic New",sans-serif;z-index:1}
+a div{padding:12px 14px 14px;flex:1;display:flex;flex-direction:column;gap:4px;line-height:1.5}
+h2{font-size:clamp(17px,2vw,22px);font-weight:900;line-height:1.25}
+small{display:inline-block;font-size:13px;font-weight:700;color:#fff;background:var(--red);padding:1px 7px;vertical-align:2px}
+.k{margin-top:auto;padding-top:4px;font-size:14px;font-weight:700;color:#6b4a1f}
+.next{display:grid;place-content:center;justify-items:center;gap:8px;min-height:180px;font-weight:700;color:#6b4a1f;text-align:center}
+.next b{width:84px;height:84px;border-radius:50%;border:4px solid currentColor;display:grid;place-items:center;font-size:40px;line-height:1}
+footer{margin-top:44px;padding:34px 16px 26px;background:#6fa650;border-top:8px solid #4f8437;text-align:center;font-weight:700;color:#10240a;position:relative}
+@media(max-width:640px){main{width:calc(100% - 20px)}.board{border-width:7px}ul{grid-template-columns:repeat(2,minmax(0,1fr))}li:nth-child(n){border-color:#7d572a55}li:nth-child(2n){border-right-color:#0000}li:nth-last-child(-n+2){border-bottom-color:#0000}a div{padding:9px 10px 11px;font-size:14px}.no{left:-9px;top:-10px;width:25px;height:25px;border-width:2px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){a{transition:none}}
+</style>
+</head>
+<body>
+<main><div class="board">
+<header><h1>{{name}}</h1><p>{{description}}</p></header>
+<ul>
+{{games}}
+<li class="next"><b aria-hidden="true">{{next}}</b><p>次のゲームを<br>準備中</p></li>
+</ul>
+</div></main>
+<footer>ゲームに出てくる政党と人物は、すべて架空のものです。</footer>
+</body>
+</html>
