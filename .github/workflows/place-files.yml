@@ -1,0 +1,23 @@
+name: Place uploaded files
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/place-files.yml]
+permissions:
+  contents: write
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -e
+          git mv -f index.html client/
+          git mv -f uni.webp client/public/
+          git mv -f index.css client/src/
+          git mv -f ai.ts gameEngine.ts gameEngine.test.ts gameTypes.ts client/src/lib/
+          git mv -f Game.tsx Home.tsx client/src/pages/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Move uploaded files into place"
+          git push
