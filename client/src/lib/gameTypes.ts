@@ -88,7 +88,6 @@ export interface GameState {
     player1: PlayerMatchStats;
     player2: PlayerMatchStats;
   };
-  earnedTrophies: any[]; // Trophy[] from trophyStore
 }
 
 export interface PlayerMatchStats {
@@ -243,7 +242,7 @@ export const CARD_DEFINITIONS: Record<CardLetter, Card> = {
   W: {
     letter: 'W',
     name: 'Warp',
-    description: '相手の墓地からコモンカード1枚を自分の場に召喚する。',
+    description: '倒された相手のウニ1枚を自分の場に召喚する。',
     cost: 1,
   },
   X: {
@@ -276,6 +275,7 @@ export const GAME_CONSTANTS = {
   UNI_ATTACK: 1000,
   UNI_DEFENSE: 1000,
   DRAW_PER_TURN: 2,
+  QUEST_RETURN: 2,
 };
 
 // Utility Functions
@@ -283,8 +283,18 @@ export function getAllCardLetters(): CardLetter[] {
   return Object.keys(CARD_DEFINITIONS) as CardLetter[];
 }
 
+/** Unbiased Fisher–Yates shuffle (returns a new array) */
+export function shuffle<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
 export function createInitialDeck(): CardLetter[] {
-  return getAllCardLetters().sort(() => Math.random() - 0.5);
+  return shuffle(getAllCardLetters());
 }
 
 export function createInitialPlayerState(id: string, name: string, isAI: boolean = false): PlayerState {
@@ -343,6 +353,5 @@ export function createInitialGameState(): GameState {
       player1: { summonsUsed: 0, effectsUsed: 0, minLife: GAME_CONSTANTS.INITIAL_LIFE },
       player2: { summonsUsed: 0, effectsUsed: 0, minLife: GAME_CONSTANTS.INITIAL_LIFE },
     },
-    earnedTrophies: [],
   };
 }

@@ -1,255 +1,183 @@
 /**
  * AI Logic
- * Opponent AI decision making with strategic evaluation
- * Uses the new game engine API
+ * Decides one action at a time from the actual current state, so every
+ * decision takes drawn cards, triggered effects, etc. into account.
  */
 
 import { GameState, PlayerState, CardLetter, GAME_CONSTANTS, CARD_DEFINITIONS } from './gameTypes';
-import { canUseEffect, canSummonCard, GameAction } from './gameEngine';
+import { canAttack, canUseEffect, canSummonCard, GameAction } from './gameEngine';
 
-export interface AIDecision {
-  actions: GameAction[];
-}
+type PlayerId = 'player1' | 'player2';
+
+/** Safety cap: cost-refunding cards (M, T) could otherwise chain endlessly */
+const MAX_EFFECTS_PER_TURN = 8;
+const NEGATIVE_SELF_DAMAGE = 500;
+
+/** How much the AI wants to keep a card (low = summon / return it first) */
+const CARD_VALUE: Record<CardLetter, number> = {
+  Z: 100, J: 95, O: 90, I: 85, U: 80,
+  A: 70, N: 65, D: 60, H: 55,
+  P: 50, B: 50, K: 45, E: 45,
+  C: 40, M: 40, L: 35, V: 35,
+  G: 30, F: 30, Y: 30, S: 25, R: 25,
+  Q: 20, T: 20, W: 15, X: 10,
+};
 
 /**
- * Generate a full AI turn sequence (multiple actions).
- * AI will: use effect cards, summon a common card, then attack.
+ * Next action for the AI, or null when it is not the AI's move.
  */
-export function getAITurnActions(gameState: GameState): GameAction[] {
-  const actions: GameAction[] = [];
-  let simState = { ...gameState };
-  const aiId = 'player2' as const;
-  const opponentId = 'player1' as const;
+export function getNextAIAction(state: GameState, aiId: PlayerId = 'player2'): GameAction | null {
+  if (state.status !== 'playing') return null;
+  if (state.selectionState) {
+    return state.selectionState.playerId === aiId ? getSelectionAction(state, aiId) : null;
+  }
+  if (state.currentPlayer !== aiId) return null;
 
-  // Calculate total potential damage this turn
-  const calculateTotalDamage = (state: GameState) => {
-    let total = 0;
-    // Uni attacks (if hasn't attacked yet)
-    if (!state[aiId].attackedThisTurn && state[aiId].canDirectAttack) {
-      total += state[aiId].unis.length * GAME_CONSTANTS.UNI_ATTACK;
-    }
-    // Effect damage in hand (considering cost)
-    let tempCost = state[aiId].cost;
-    const hand = [...state[aiId].hand];
-    const damageCards = hand.filter(c => ['A', 'N', 'O', 'Z'].includes(c));
-    damageCards.sort((a, b) => getEstimatedDamage(b, state[opponentId].life) - getEstimatedDamage(a, state[opponentId].life));
+  const ai = state[aiId];
 
-    for (const card of damageCards) {
-      if (card === 'Z' && state[aiId].zeroUsed) continue;
-      const cost = CARD_DEFINITIONS[card]?.cost || 1;
-      if (tempCost >= cost) {
-        total += getEstimatedDamage(card, state[opponentId].life);
-        tempCost -= cost;
-      }
-    }
-    return total;
-  };
-
-  const totalPotentialDamage = calculateTotalDamage(simState);
-  const isLethal = totalPotentialDamage >= simState[opponentId].life;
-
-  // --- Phase 1: Use effect cards ---
-  const ai = simState[aiId];
-  let effectsUsed = 0;
-  const maxEffects = 15; // increased limit since cost is the only real barrier
-
-  // Priority 1: Multi-card Lethal sequence
-  if (isLethal) {
-    const damageCards = ai.hand.filter(c => ['A', 'N', 'O', 'Z'].includes(c));
-    damageCards.sort((a, b) => getEstimatedDamage(b, simState[opponentId].life) - getEstimatedDamage(a, simState[opponentId].life));
-
-    for (const card of damageCards) {
-      if (effectsUsed >= maxEffects) break;
-      if (canUseEffectSimulated(simState, aiId, card)) {
-        actions.push({ type: 'USE_EFFECT_CARD', playerId: aiId, card });
-        effectsUsed++;
-        // Update simulated cost/hand for remaining lethal loop
-        simState = simulateEffectUsage(simState, aiId, card);
-      }
-    }
+  if (ai.effectCardsUsedThisTurn < MAX_EFFECTS_PER_TURN) {
+    const usable = (card: CardLetter) => ai.hand.includes(card) && canUseEffect(state, aiId, card);
+    const card = getLethalCard(state, aiId) ?? getStrategicCards(state, aiId).find(usable);
+    if (card) return { type: 'USE_EFFECT_CARD', playerId: aiId, card };
   }
 
-  // Priority 2: Strategic cards (if not already winning via lethal)
-  const strategy = getStrategicCards(simState);
-  for (const card of strategy) {
-    if (effectsUsed >= maxEffects) break;
-    if (canUseEffectSimulated(simState, aiId, card)) {
-      actions.push({ type: 'USE_EFFECT_CARD', playerId: aiId, card });
-      effectsUsed++;
-      simState = simulateEffectUsage(simState, aiId, card);
-    }
+  if (canSummonCard(state, aiId) && ai.hand.length > 0) {
+    return { type: 'SUMMON_UNI', playerId: aiId, card: leastValuable(ai.hand) };
   }
 
-  // --- Phase 2: Summon a common card ---
-  if (canSummonCard(simState, aiId) && simState[aiId].hand.length > 0) {
-    const summonCandidate = pickLeastValuableCard(simState[aiId].hand, simState);
-    if (summonCandidate) {
-      actions.push({ type: 'SUMMON_UNI', playerId: aiId, card: summonCandidate });
-      simState = {
-        ...simState,
-        [aiId]: {
-          ...simState[aiId],
-          unis: [...simState[aiId].unis, { id: 'sim', attack: 1000, defense: 1000, originLetter: summonCandidate }]
-        }
-      };
-    }
+  if (canAttack(state, aiId)) {
+    return { type: 'ATTACK_ALL', playerId: aiId };
   }
 
-  // --- Phase 3: Attack ---
-  // ALWAYS attack if we have cards, unless explicitly blocked
-  if (simState[aiId].unis.length > 0 && simState[aiId].canDirectAttack && !simState[aiId].attackedThisTurn) {
-    actions.push({ type: 'ATTACK_ALL', playerId: aiId });
-  }
-
-  // --- Phase 4: End turn ---
-  actions.push({ type: 'END_TURN' });
-
-  return actions;
+  return { type: 'END_TURN' };
 }
 
-function simulateEffectUsage(state: GameState, playerId: 'player1' | 'player2', card: CardLetter): GameState {
-  const cost = CARD_DEFINITIONS[card]?.cost || 1;
-  return {
-    ...state,
-    [playerId]: {
-      ...state[playerId],
-      hand: state[playerId].hand.filter((c, i) => i !== state[playerId].hand.indexOf(card)),
-      cost: Math.max(0, state[playerId].cost - cost),
-      zeroUsed: state[playerId].zeroUsed || card === 'Z',
-      cardsPlayedThisTurn: [...(state[playerId].cardsPlayedThisTurn || []), card],
-    }
-  };
-}
-
-function canUseEffectSimulated(state: GameState, playerId: 'player1' | 'player2', card: CardLetter): boolean {
-  const player = state[playerId];
-  if (!player.canPlayCards) return false;
-  const costNeeded = CARD_DEFINITIONS[card]?.cost || 1;
-  if (player.cost < costNeeded) return false;
-  if (card === 'Z' && player.zeroUsed) return false;
-  return true;
-}
-
-function getEstimatedDamage(card: CardLetter, opponentLife: number): number {
+/** Damage an effect card would deal to `target` */
+function getEffectDamage(card: CardLetter, target: PlayerState): number {
+  const halved = target.appliedEffects.some(e => e.card === 'P') ? 0.5 : 1;
   switch (card) {
-    case 'A': return 1000;
-    case 'N': return 1500;
-    case 'O': return 2000;
-    case 'Z': return Math.floor(opponentLife / 2);
+    case 'A': return 1000 * halved;
+    case 'N': return 1500 * halved;
+    case 'O': return 2000 * halved;
+    case 'Z': return Math.ceil(target.life / 2);
     default: return 0;
   }
 }
 
-function getStrategicCards(state: GameState): CardLetter[] {
-  const ai = state.player2;
-  const opponent = state.player1;
+/** Damage the Uni attack would deal, after blockers, Block and Protect */
+function getAttackDamage(state: GameState, aiId: PlayerId): number {
+  const ai = state[aiId];
+  const opponent = state[aiId === 'player1' ? 'player2' : 'player1'];
+  if (!canAttack(state, aiId) || !ai.canDirectAttack) return 0;
+  if (opponent.appliedEffects.some(e => e.card === 'B')) return 0;
+  const halved = opponent.appliedEffects.some(e => e.card === 'P') ? 0.5 : 1;
+  return Math.max(0, ai.unis.length - opponent.unis.length) * GAME_CONSTANTS.UNI_ATTACK * halved;
+}
+
+/** If the damage available this turn wins the game, the next card to play for it */
+function getLethalCard(state: GameState, aiId: PlayerId): CardLetter | null {
+  const ai = state[aiId];
+  const opponent = state[aiId === 'player1' ? 'player2' : 'player1'];
+
+  // Z cannot finish anyone off, so only flat damage counts
+  const damageCards = ai.hand
+    .filter(c => ['A', 'N', 'O'].includes(c) && canUseEffect(state, aiId, c))
+    .filter(c => c !== 'N' || ai.life > NEGATIVE_SELF_DAMAGE || getEffectDamage('N', opponent) >= opponent.life)
+    .sort((a, b) => getEffectDamage(b, opponent) - getEffectDamage(a, opponent));
+
+  let total = getAttackDamage(state, aiId);
+  let cost = ai.cost;
+  for (const card of damageCards) {
+    if (cost < CARD_DEFINITIONS[card].cost) break;
+    total += getEffectDamage(card, opponent);
+    cost -= CARD_DEFINITIONS[card].cost;
+  }
+  return total >= opponent.life ? damageCards[0] ?? null : null;
+}
+
+/** Cards worth playing now, most urgent first (not necessarily in hand) */
+function getStrategicCards(state: GameState, aiId: PlayerId): CardLetter[] {
+  const ai = state[aiId];
+  const opponent = state[aiId === 'player1' ? 'player2' : 'player1'];
   const cards: CardLetter[] = [];
+  const has = (p: PlayerState, card: CardLetter) => p.appliedEffects.some(e => e.card === card);
 
   // Critical health → heal/defend
   if (ai.life < 3000) {
-    cards.push('H', 'P', 'U', 'B');
+    cards.push('H');
+    if (!has(ai, 'P')) cards.push('P');
+    if (!has(ai, 'U')) cards.push('U');
+    if (!has(ai, 'B')) cards.push('B');
   }
 
   // Low hand → draw
-  if (ai.hand.length <= 3) {
-    cards.push('D', 'Q');
-  }
+  if (ai.hand.length <= 3 && ai.deck.length > 0) cards.push('D', 'Q');
 
   // Disrupt opponent
-  if (opponent.hand.length > 4) {
-    cards.push('E');
-  }
-  if (opponent.unis.length > 0) {
-    cards.push('K', 'F');
-  }
+  if (opponent.hand.length > 4) cards.push('E');
+  if (opponent.unis.length > 0) cards.push('K', 'F');
 
-  // Offensive if healthy OR opponent is low OR we just have extra cost
+  // Badly behind on board → wipe it
+  if (opponent.unis.length - ai.unis.length >= 3) cards.push('Y');
+
+  // Offensive if healthy OR opponent is low OR there is spare cost
   if (ai.life > 3000 || opponent.life < 5000 || ai.cost >= 2) {
-    cards.push('A', 'N', 'O');
+    cards.push('A');
+    if (ai.life > NEGATIVE_SELF_DAMAGE) cards.push('N');
+    cards.push('O');
   }
+  if (opponent.life > 3000) cards.push('Z');
 
-  // Z for big swing
-  if (opponent.life > 3000 && !ai.zeroUsed) {
-    cards.push('Z');
+  // Restrict the opponent's next turn
+  if (opponent.unis.length < 3 && !has(opponent, 'L')) cards.push('L');
+  if (!has(opponent, 'V')) cards.push('V');
+
+  // Utility, only when it would actually do something
+  cards.push('J');
+  if (opponent.graveyard.length > 0) cards.push('S');
+  if (ai.graveyard.length > 0) cards.push('R');
+  if (ai.hand.length > 1) cards.push('T');
+  if (opponent.commonGraveyard.length > 0 && ai.unis.length < GAME_CONSTANTS.MAX_UNI_SLOTS) cards.push('W');
+
+  const copied = opponent.lastPlayedEffect;
+  if (copied && ['A', 'N', 'O', 'D', 'H', 'Z'].includes(copied)) {
+    const wouldFail = copied === 'Z' && ai.zeroUsed;
+    const wouldKillSelf = copied === 'N' && ai.life <= NEGATIVE_SELF_DAMAGE;
+    if (!wouldFail && !wouldKillSelf) cards.push('C');
   }
+  if (opponent.cardsPlayedLastTurn.length > 0) cards.push('M');
 
-  // Lock if opponent has few common cards
-  if (opponent.unis.length < 3) {
-    cards.push('L');
-  }
+  // Fill an empty field
+  if (ai.unis.length === 0) cards.push('I');
 
-  // Void to restrict opponent
-  cards.push('V');
-
-  // Use utility cards
-  cards.push('S', 'R', 'T', 'X', 'W');
-
-  // Use Copy/Mirror
-  if (opponent.lastPlayedEffect) {
-    if (['A', 'N', 'O', 'D', 'H', 'Z'].includes(opponent.lastPlayedEffect)) {
-      cards.push('C');
-    }
-  }
-
-  if (opponent.cardsPlayedLastTurn.length > 0) {
-    cards.push('M');
-  }
-
-  // I (Infinity) if field is empty
-  if (ai.unis.length === 0) {
-    cards.push('I');
-  }
-
-  // Filter to cards actually in hand and remove duplicates
-  const uniqueCards = Array.from(new Set(cards));
-  return uniqueCards.filter(c => ai.hand.includes(c));
+  return cards;
 }
 
-function pickLeastValuableCard(hand: CardLetter[], state: GameState): CardLetter | null {
-  if (hand.length === 0) return null;
-  const sorted = [...hand].sort((a, b) => (valueMap[a] || 0) - (valueMap[b] || 0));
-  return sorted[0];
+function leastValuable(cards: CardLetter[]): CardLetter {
+  return [...cards].sort((a, b) => CARD_VALUE[a] - CARD_VALUE[b])[0];
 }
 
-/**
- * AI Decision for mid-action selections (Quest, Joker, Mirror)
- */
-export function getAISelectionAction(gameState: GameState): GameAction | null {
-  const { selectionState } = gameState;
-  if (!selectionState || selectionState.playerId !== 'player2') return null;
-
-  if (selectionState.type === 'JOKER_SELECT') {
-    const cards = Object.keys(CARD_DEFINITIONS) as CardLetter[];
-    const sorted = [...cards].sort((a, b) => (valueMap[b] || 0) - (valueMap[a] || 0));
-    return { type: 'RESOLVE_SELECTION', selectedCards: [sorted[0]] };
-  }
-
-  if (selectionState.type === 'MIRROR_SELECT') {
-    const cards = selectionState.cards as CardLetter[];
-    const sorted = [...cards].sort((a, b) => (valueMap[b] || 0) - (valueMap[a] || 0));
-    return { type: 'RESOLVE_SELECTION', selectedCards: [sorted[0]] };
-  }
+/** Resolve a pending card selection (Quest, Joker, Mirror) */
+function getSelectionAction(state: GameState, aiId: PlayerId): GameAction | null {
+  const { selectionState } = state;
+  if (!selectionState) return null;
+  const ai = state[aiId];
 
   if (selectionState.type === 'QUEST') {
-    const ai = gameState.player2;
-    const hand = selectionState.cards || ai.hand;
-    const sorted = [...hand].sort((a, b) => (valueMap[a] || 0) - (valueMap[b] || 0));
-    const toReturn = sorted.slice(0, 2);
-    return { type: 'RESOLVE_SELECTION', selectedCards: toReturn as CardLetter[] };
+    const selectedCards = [...ai.hand]
+      .sort((a, b) => CARD_VALUE[a] - CARD_VALUE[b])
+      .slice(0, GAME_CONSTANTS.QUEST_RETURN);
+    return { type: 'RESOLVE_SELECTION', selectedCards };
   }
 
-  return null;
+  const options = selectionState.type === 'JOKER_SELECT'
+    ? (Object.keys(CARD_DEFINITIONS) as CardLetter[])
+    : selectionState.cards ?? [];
+  // Prefer something useful: not another Joker, nor a Zero that is already spent
+  const useful = options.filter(c => c !== 'J' && !(c === 'Z' && ai.zeroUsed));
+  const best = [...(useful.length > 0 ? useful : options)].sort((a, b) => CARD_VALUE[b] - CARD_VALUE[a])[0];
+  return best ? { type: 'RESOLVE_SELECTION', selectedCards: [best] } : null;
 }
-
-const valueMap: Partial<Record<CardLetter, number>> = {
-  'Z': 100, 'O': 90, 'I': 85, 'U': 80,
-  'A': 70, 'N': 65, 'D': 60, 'H': 55,
-  'P': 50, 'B': 50, 'K': 45, 'E': 45,
-  'C': 40, 'M': 40, 'L': 35, 'V': 35,
-  'G': 30, 'F': 30, 'S': 25, 'R': 25,
-  'Q': 20, 'T': 20, 'W': 15, 'X': 10,
-  'J': 95, 'Y': 30,
-};
 
 /**
  * Delay AI decision by a random time to make it feel more natural

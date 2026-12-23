@@ -12,8 +12,8 @@ import {
   GAME_CONSTANTS,
   CARD_DEFINITIONS,
   createInitialGameState,
+  shuffle,
 } from './gameTypes';
-import { checkAchievements } from './trophyStore';
 
 // Game Actions
 export type GameAction =
@@ -97,21 +97,22 @@ function nextPhase(state: GameState): GameState {
 }
 
 // --- Draw cards ---
-function drawCards(state: GameState, playerId: 'player1' | 'player2', count: number): GameState {
+// Drawing stops once the hand is full; undrawn cards stay in the deck.
+function drawCards(
+  state: GameState,
+  playerId: 'player1' | 'player2',
+  count: number,
+  handLimit: number = GAME_CONSTANTS.MAX_HAND_SIZE,
+): GameState {
   const player = state[playerId];
   const newHand = [...player.hand];
   const newDeck = [...player.deck];
 
-  for (let i = 0; i < count && newDeck.length > 0; i++) {
+  for (let i = 0; i < count && newDeck.length > 0 && newHand.length < handLimit; i++) {
     const card = newDeck.pop();
     if (card) {
       newHand.push(card);
     }
-  }
-
-  // Enforce hand limit
-  if (newHand.length > GAME_CONSTANTS.MAX_HAND_SIZE) {
-    newHand.splice(GAME_CONSTANTS.MAX_HAND_SIZE);
   }
 
   return {
@@ -144,22 +145,23 @@ function checkLifeCondition(state: GameState, playerId: 'player1' | 'player2'): 
         }],
       };
     }
-    const winner = playerId === 'player1' ? 'player2-win' : 'player1-win';
-    let newState = { ...state, status: winner as GameState['status'] };
-    newState = handleGameEnd(newState, playerId === 'player1' ? 'player2' : 'player1');
-    return newState;
+    return { ...state, status: playerId === 'player1' ? 'player2-win' : 'player1-win' };
   }
   return state;
 }
 
-// --- Winning check and trophy trigger ---
-function handleGameEnd(state: GameState, winnerId: 'player1' | 'player2'): GameState {
-  // Check for trophies
-  const earned = checkAchievements(state, winnerId);
-  return {
+// --- Set life after a loss: records the match low, then resolves Undead / defeat ---
+function reduceLifeTo(state: GameState, playerId: 'player1' | 'player2', life: number): GameState {
+  const newLife = Math.max(0, life);
+  const stats = state.matchStats[playerId];
+  return checkLifeCondition({
     ...state,
-    earnedTrophies: earned,
-  };
+    [playerId]: { ...state[playerId], life: newLife },
+    matchStats: {
+      ...state.matchStats,
+      [playerId]: { ...stats, minLife: Math.min(stats.minLife, newLife) },
+    },
+  }, playerId);
 }
 
 // --- Apply damage with Protect/Block consideration ---
@@ -194,32 +196,7 @@ function applyDamage(state: GameState, targetPlayerId: 'player1' | 'player2', da
     actualDamage = Math.floor(actualDamage / 2);
   }
 
-  const newLife = Math.max(0, targetPlayer.life - actualDamage);
-  const targetId = targetPlayerId;
-
-  let newState: GameState = {
-    ...state,
-    [targetId]: {
-      ...targetPlayer,
-      life: newLife,
-    },
-    matchStats: {
-      ...state.matchStats,
-      [targetId]: {
-        ...state.matchStats[targetId],
-        minLife: Math.min(state.matchStats[targetId].minLife, newLife),
-      }
-    }
-  };
-
-  // Check if someone won
-  if (newLife <= 0) {
-    const winner = targetPlayerId === 'player1' ? 'player2-win' : 'player1-win';
-    newState.status = winner as GameState['status'];
-    newState = handleGameEnd(newState, targetPlayerId === 'player1' ? 'player2' : 'player1');
-  }
-
-  return newState;
+  return reduceLifeTo(state, targetPlayerId, targetPlayer.life - actualDamage);
 }
 
 // --- Summon a Uni from hand ---
@@ -227,6 +204,7 @@ function summonUni(state: GameState, playerId: 'player1' | 'player2', card: Card
   const player = state[playerId];
 
   // Validate
+  if (state.currentPlayer !== playerId || state.selectionState) return state;
   if (player.summonedThisTurn) return state;
   if (!player.canSummon) return state;
   if (player.unis.length >= GAME_CONSTANTS.MAX_UNI_SLOTS) return state;
@@ -275,6 +253,7 @@ function useEffectCard(state: GameState, playerId: 'player1' | 'player2', card: 
   const opponentId = playerId === 'player1' ? 'player2' : 'player1';
 
   // Validate basic conditions
+  if (state.currentPlayer !== playerId || state.selectionState) return state;
   if (!player.hand.includes(card)) return state;
   if (!player.canPlayCards) return state;
 
@@ -524,16 +503,9 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
     }
 
     case 'N': { // Negative — 1500 to opponent, 500 to self
-      let newState = applyDamage(state, opponentId, 1500, false);
+      const newState = applyDamage(state, opponentId, 1500, false);
       if (newState.status !== 'playing') return newState;
-      newState = {
-        ...newState,
-        [casterId]: {
-          ...newState[casterId],
-          life: Math.max(0, newState[casterId].life - 500),
-        },
-      };
-      return checkLifeCondition(newState, casterId);
+      return reduceLifeTo(newState, casterId, newState[casterId].life - 500);
     }
 
     case 'O': { // Overdose — 2000 damage, can't play next turn
@@ -558,7 +530,9 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
     }
 
     case 'Q': { // Quest — Draw 3 cards, then select 2 to return
-      let newState = drawCards(state, casterId, 3);
+      // The hand may exceed the limit here: two cards go back right after.
+      const newState = drawCards(state, casterId, 3, Infinity);
+      if (newState[casterId].hand.length === 0) return newState;
       return {
         ...newState,
         selectionState: {
@@ -571,11 +545,8 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
 
     case 'R': { // Recall — Return 1 effect card from own graveyard to hand
       const casterGraveyard = [...state[casterId].graveyard];
-      // Exclude the 'R' that was just played this turn. It's the last 'R' in the graveyard.
-      const lastRIndex = casterGraveyard.lastIndexOf('R');
-      if (lastRIndex !== -1) {
-        casterGraveyard.splice(lastRIndex, 1);
-      }
+      // Exclude the card just played (R, or C copying R): always the last one.
+      casterGraveyard.pop();
 
       if (casterGraveyard.length > 0) {
         const randomIdx = Math.floor(Math.random() * casterGraveyard.length);
@@ -583,8 +554,7 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
 
         // Remove from actual graveyard
         const actualGraveyard = state[casterId].graveyard;
-        const removeIdx = actualGraveyard.lastIndexOf(recalledCard);
-        const newGraveyard = actualGraveyard.filter((_, i) => i !== removeIdx);
+        const newGraveyard = actualGraveyard.filter((_, i) => i !== randomIdx);
 
         const newHand = [...state[casterId].hand, recalledCard];
         return addLog({
@@ -623,7 +593,7 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
     case 'T': { // Time Machine — Recover 2 cost, shuffle hand into deck and redraw same count
       const currentHand = [...state[casterId].hand];
       const handCount = currentHand.length;
-      const combinedDeck = [...state[casterId].deck, ...currentHand].sort(() => Math.random() - 0.5);
+      const combinedDeck = shuffle([...state[casterId].deck, ...currentHand]);
       const newHand: CardLetter[] = [];
       const newDeck = [...combinedDeck];
       for (let i = 0; i < handCount && newDeck.length > 0; i++) {
@@ -697,56 +667,26 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
     }
 
     case 'Y': { // Yellow — Send ALL cards on field to graveyard (extra cost already deducted)
-      let casterUnis = [];
-      let casterGraveyardAppends = caster.unis.map(() => 'Uni');
-      let newCasterEffects = caster.appliedEffects.filter(e => e.card === 'U');
-      const casterGIdx = caster.appliedEffects.findIndex(e => e.card === 'G');
-      if (casterGIdx !== -1 && caster.unis.length > 0) {
-        casterUnis.push(caster.unis[0]);
-        casterGraveyardAppends.pop(); // one less died
-      }
-
-      let oppUnis = [];
-      let oppGraveyardAppends = opponent.unis.map(() => 'Uni');
-      let newOppEffects = opponent.appliedEffects.filter(e => e.card === 'U');
-      const oppGIdx = opponent.appliedEffects.findIndex(e => e.card === 'G');
-      if (oppGIdx !== -1 && opponent.unis.length > 0) {
-        oppUnis.push(opponent.unis[0]);
-        oppGraveyardAppends.pop();
-      }
-
-      return {
-        ...state,
-        [casterId]: {
-          ...state[casterId],
-          unis: casterUnis,
-          commonGraveyard: [...caster.commonGraveyard, ...casterGraveyardAppends],
-          appliedEffects: newCasterEffects,
-        },
-        [opponentId]: {
-          ...opponent,
-          unis: oppUnis,
-          commonGraveyard: [...opponent.commonGraveyard, ...oppGraveyardAppends],
-          appliedEffects: newOppEffects,
-        },
+      // Guard saves the first Uni; only Undead stays among the applied effects.
+      const clearField = (p: PlayerState): PlayerState => {
+        const guarded = p.appliedEffects.some(e => e.card === 'G') ? 1 : 0;
+        return {
+          ...p,
+          unis: p.unis.slice(0, guarded),
+          commonGraveyard: [...p.commonGraveyard, ...p.unis.slice(guarded).map(u => u.originLetter)],
+          appliedEffects: p.appliedEffects.filter(e => e.card === 'U'),
+        };
       };
+      return { ...state, [casterId]: clearField(caster), [opponentId]: clearField(opponent) };
     }
 
     case 'Z': { // Zero — Halve opponent's life (once per game)
       if (caster.zeroUsed) return addLog(state, `Zero失敗：ゲーム中1回限り`);
-      const newLife = Math.floor(opponent.life / 2);
-      let newState: GameState = {
-        ...state,
-        [casterId]: {
-          ...caster,
-          zeroUsed: true,
-        },
-        [opponentId]: {
-          ...opponent,
-          life: newLife,
-        },
-      };
-      return checkLifeCondition(newState, opponentId);
+      return reduceLifeTo(
+        { ...state, [casterId]: { ...caster, zeroUsed: true } },
+        opponentId,
+        Math.floor(opponent.life / 2),
+      );
     }
 
     default:
@@ -755,16 +695,22 @@ function applyCardEffect(state: GameState, casterId: 'player1' | 'player2', oppo
 }
 
 // --- ResolveSelection logic ---
-// --- ResolveSelection logic ---
 export function resolveSelection(state: GameState, selectedCards: CardLetter[], useCounter?: boolean): GameState {
   if (!state.selectionState) return state;
-  const { type, playerId, pendingAction } = state.selectionState;
+  const { type, playerId } = state.selectionState;
 
   if (type === 'QUEST') {
     const player = state[playerId];
     // Return selected cards (2 cards) to bottom of deck (start of array since we pop() to draw)
-    const newHand = player.hand.filter(c => !selectedCards.includes(c));
-    const newDeck = [...selectedCards, ...player.deck];
+    // Remove one copy per selected card (the hand can hold duplicates).
+    const newHand = [...player.hand];
+    const returned: CardLetter[] = [];
+    for (const card of selectedCards) {
+      const idx = newHand.indexOf(card);
+      if (idx !== -1) returned.push(...newHand.splice(idx, 1));
+    }
+    if (returned.length < Math.min(GAME_CONSTANTS.QUEST_RETURN, player.hand.length)) return state;
+    const newDeck = [...returned, ...player.deck];
     return {
       ...state,
       selectionState: null,
@@ -823,8 +769,8 @@ export function attackWithUni(state: GameState, attackerPlayerId: 'player1' | 'p
 
     return addLog({
       ...state,
-      [attackerPlayerId]: { ...attacker, unis: newAttackerCards, commonGraveyard: [...attacker.commonGraveyard, 'Uni'] },
-      [opponentId]: { ...opponent, unis: newOpponentCards, commonGraveyard: [...opponent.commonGraveyard, 'Uni'] },
+      [attackerPlayerId]: { ...attacker, unis: newAttackerCards, commonGraveyard: [...attacker.commonGraveyard, attackerCard.originLetter] },
+      [opponentId]: { ...opponent, unis: newOpponentCards, commonGraveyard: [...opponent.commonGraveyard, targetCard.originLetter] },
     }, `Uni同士が戦闘 → 相打ち`);
   } else {
     // Direct attack to player
@@ -844,13 +790,15 @@ export function attackAll(state: GameState, playerId: 'player1' | 'player2'): Ga
   const opponentId = playerId === 'player1' ? 'player2' : 'player1';
   const opponent = state[opponentId];
 
+  if (state.currentPlayer !== playerId || state.selectionState) return state;
   if (player.unis.length === 0) return state;
 
   if (!player.canPlayCards) {
     return addLog(state, `${player.name}は現在行動不能です`);
   }
 
-  if (!player.canDirectAttack) {
+  // Infinity only forbids hitting the player; opposing Unis can still be fought
+  if (!player.canDirectAttack && opponent.unis.length === 0) {
     return addLog(state, `このターンは直接攻撃できない`);
   }
   // 1ターン1回の攻撃制限
@@ -868,23 +816,19 @@ export function attackAll(state: GameState, playerId: 'player1' | 'player2'): Ga
   // If opponent has common cards, battle them first
   if (opponent.unis.length > 0) {
     const battlesCount = Math.min(updatedPlayer.unis.length, opponent.unis.length);
-    let newPlayerCards = [...updatedPlayer.unis];
-    let newOpponentCards = [...opponent.unis];
-
-    for (let i = 0; i < battlesCount; i++) {
-      newPlayerCards.shift();
-      newOpponentCards.shift();
-    }
+    const newPlayerCards = updatedPlayer.unis.slice(battlesCount);
+    const newOpponentCards = opponent.unis.slice(battlesCount);
+    const fallen = (unis: Uni[]) => unis.slice(0, battlesCount).map(u => u.originLetter);
 
     let newState: GameState = {
       ...baseState,
-      [playerId]: { ...baseState[playerId], unis: newPlayerCards, commonGraveyard: [...baseState[playerId].commonGraveyard, ...Array(battlesCount).fill('Uni')] },
-      [opponentId]: { ...opponent, unis: newOpponentCards, commonGraveyard: [...opponent.commonGraveyard, ...Array(battlesCount).fill('Uni')] },
+      [playerId]: { ...baseState[playerId], unis: newPlayerCards, commonGraveyard: [...updatedPlayer.commonGraveyard, ...fallen(updatedPlayer.unis)] },
+      [opponentId]: { ...opponent, unis: newOpponentCards, commonGraveyard: [...opponent.commonGraveyard, ...fallen(opponent.unis)] },
     };
-    newState = addLog(newState, `バトル！ ${battlesCount}体が相打ち → ユニ軍残り${newPlayerCards.length}体 / 相手残り${newOpponentCards.length}体`);
+    newState = addLog(newState, `バトル！ ${battlesCount}体が相打ち → 自軍残り${newPlayerCards.length}体 / 相手残り${newOpponentCards.length}体`);
 
     // Remaining attackers deal damage
-    if (newPlayerCards.length > 0) {
+    if (newPlayerCards.length > 0 && player.canDirectAttack) {
       const totalDamage = newPlayerCards.reduce((sum, c) => sum + c.attack, 0);
       const oppLifeBefore = newState[opponentId].life;
       newState = applyDamage(newState, opponentId, totalDamage, true);
@@ -906,6 +850,7 @@ export function attackAll(state: GameState, playerId: 'player1' | 'player2'): Ga
 
 // --- End turn ---
 export function endTurn(state: GameState): GameState {
+  if (state.selectionState) return state;
   const currentPlayer = state.currentPlayer;
   const nextPlayer = currentPlayer === 'player1' ? 'player2' : 'player1';
   const nextTurn = currentPlayer === 'player2' ? state.turn + 1 : state.turn;
@@ -991,8 +936,7 @@ export function canPlayerAct(state: GameState, playerId: 'player1' | 'player2'):
 export function canUseEffect(state: GameState, playerId: 'player1' | 'player2', card: CardLetter): boolean {
   const player = state[playerId];
   if (!player.canPlayCards) return false;
-  const costNeeded = card === 'Y' ? 2 : 1;
-  if (player.cost < costNeeded) return false;
+  if (player.cost < CARD_DEFINITIONS[card].cost) return false;
   if (card === 'Z' && player.zeroUsed) return false;
   return true;
 }
@@ -1004,6 +948,14 @@ export function canSummonCard(state: GameState, playerId: 'player1' | 'player2')
   if (player.summonedThisTurn) return false;
   if (player.unis.length >= GAME_CONSTANTS.MAX_UNI_SLOTS) return false;
   return true;
+}
+
+export function canAttack(state: GameState, playerId: 'player1' | 'player2'): boolean {
+  const player = state[playerId];
+  const opponent = state[playerId === 'player1' ? 'player2' : 'player1'];
+  if (state.currentPlayer !== playerId || state.status !== 'playing') return false;
+  if (!player.canPlayCards || player.attackedThisTurn || player.unis.length === 0) return false;
+  return player.canDirectAttack || opponent.unis.length > 0;
 }
 
 export function getAvailableCards(state: GameState, playerId: 'player1' | 'player2'): CardLetter[] {

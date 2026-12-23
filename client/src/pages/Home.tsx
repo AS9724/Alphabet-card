@@ -1,6 +1,5 @@
 import React from 'react';
 import { useLocation } from 'wouter';
-import { Button } from '@/components/ui/button';
 import { CARD_DEFINITIONS, GAME_CONSTANTS } from '@/lib/gameTypes';
 import { getTrophies } from '@/lib/trophyStore';
 
@@ -18,10 +17,11 @@ export default function Home() {
   return (
     <div className="min-h-screen overflow-y-auto bg-[#fcfcfc] text-[#1a1a1a] font-sans">
       {/* ── Hero Section ── */}
-      <header className="bg-black text-white py-12 px-6 text-center relative overflow-hidden">
+      <header className="bg-black text-white pt-20 pb-14 px-6 text-center relative overflow-hidden">
         {/* Trophy Button (Top Right) */}
         <button
           onClick={() => setShowTrophies(true)}
+          aria-label="トロフィー一覧"
           className="absolute top-4 right-4 bg-white/10 hover:bg-white/20 border border-white/20 p-2 rounded-full transition-all flex items-center gap-2 group"
         >
           <span className="text-xl">🏆</span>
@@ -87,12 +87,12 @@ export default function Home() {
         {/* ── Uni Details ── */}
         <section className="mb-16 bg-black text-white p-8 rounded-2xl flex flex-col md:flex-row items-center gap-8 shadow-xl">
           <div className="w-32 h-44 border-4 border-white rounded-xl flex items-center justify-center bg-zinc-900 overflow-hidden shrink-0">
-            <img src="/uni.png" alt="Uni" className="w-[80%] opacity-80" />
+            <img src="/uni.webp" alt="Uni" className="w-[80%] opacity-80" />
           </div>
           <div>
             <h2 className="text-2xl font-black mb-2 italic">ABOUT "Uni"</h2>
             <p className="text-sm text-gray-400 mb-4 leading-relaxed">
-              全てのアルファベットカードは、フィールドに召喚されると「Uni（ウニ）」というUniになります。
+              全てのアルファベットカードは、フィールドに召喚されると「Uni（ウニ）」になります。
               Uniは実体を持った兵士であり、直接攻撃の要となります。
             </p>
             <div className="inline-flex items-center gap-4 bg-zinc-800 px-4 py-2 rounded-lg border border-zinc-600">
@@ -190,7 +190,8 @@ export default function Home() {
               </div>
               <button
                 onClick={() => setShowTrophies(false)}
-                className="bg-white/10 hover:bg-white/20 p-2 rounded-full transition-colors"
+                aria-label="閉じる"
+                className="bg-white/10 hover:bg-white/20 w-10 h-10 rounded-full transition-colors"
               >
                 <span className="text-xl">✕</span>
               </button>
