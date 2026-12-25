@@ -13,7 +13,7 @@ const project: FirebaseOptions = {
 };
 
 /** The online button stays hidden until the project's login, database and rules are set up */
-const projectReady = false;
+const projectReady = true;
 
 /** VITE_FIREBASE_EMULATOR=1 plays against the local emulator instead */
 export const useEmulator = import.meta.env.VITE_FIREBASE_EMULATOR === '1';
