@@ -18,7 +18,7 @@ export interface Lesson {
   waits?: boolean;
 }
 
-const SUMMON_SPOT = ['.action-menu .action-btn--summon', '[data-fx="player1-hand"]'];
+const SUMMON_SPOT = ['.hand-summon', '[data-fx="player1-hand"]'];
 
 export const LESSONS: Lesson[] = [
   {
@@ -28,8 +28,8 @@ export const LESSONS: Lesson[] = [
   },
   {
     title: 'カードの効果を使おう',
-    text: '「A」のカードを押すと、上に効果が出ます。読んだら「使用する」を押してください。',
-    spot: ['.action-menu[data-card="A"] .action-btn--use', '[data-fx="player1-hand"] [aria-label^="A "]'],
+    text: '「A」のカードを押すと、上に効果が出ます。読んだら、もう一度「A」を押すと使えます。',
+    spot: ['[data-fx="player1-hand"] [aria-label^="A "]'],
     action: 'USE_EFFECT_CARD',
     card: 'A',
   },
@@ -40,7 +40,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     title: 'Uniを召喚しよう',
-    text: 'カードはUniとしても出せます。1ターン1体まで、コスト不要です。好きなカードを押して「召喚する」を押してください。',
+    text: 'カードはUniとしても出せます。1ターン1体まで、コスト不要です。好きなカードを押して、その上の「召喚」を押してください。',
     spot: SUMMON_SPOT,
     action: 'SUMMON_UNI',
   },

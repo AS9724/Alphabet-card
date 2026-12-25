@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useSyncExternalStore } from 'react';
 import { useGame } from '@/contexts/GameContext';
 import { CARD_DEFINITIONS, CardLetter, GAME_CONSTANTS, GameState } from '@/lib/gameTypes';
 import { canAttack, canUseEffect, canSummonCard } from '@/lib/gameEngine';
@@ -108,9 +108,11 @@ function EmptySlot() {
 /* ─────────────────────────────────────────────
    Hand card (player — shows letter)
 ───────────────────────────────────────────── */
-function HandCard({ letter, selected, onClick, onRightClick, dimmed, away }: {
+function HandCard({ letter, selected, usable, onClick, onRightClick, dimmed, away }: {
   letter: CardLetter;
   selected: boolean;
+  /** Pressing the selected card again uses it */
+  usable: boolean;
   onClick: () => void;
   onRightClick: () => void;
   dimmed?: boolean;
@@ -121,12 +123,14 @@ function HandCard({ letter, selected, onClick, onRightClick, dimmed, away }: {
       onClick={onClick}
       onContextMenu={(e: React.MouseEvent) => { e.preventDefault(); onRightClick(); }}
       aria-pressed={selected}
-      aria-label={`${letter} ${CARD_DEFINITIONS[letter].name}（コスト${CARD_DEFINITIONS[letter].cost}）`}
+      aria-label={`${letter} ${CARD_DEFINITIONS[letter].name}（コスト${CARD_DEFINITIONS[letter].cost}）${selected && usable ? 'もう一度押すと使用' : ''}`}
       className={`hand-card ${selected ? 'hand-card--selected' : ''} ${dimmed ? 'hand-card--dimmed' : ''} ${away ? 'hand-card--away' : ''}`}
     >
       <span className="hand-card-cost">{CARD_DEFINITIONS[letter].cost}</span>
       <span className="hand-card-letter">{letter}</span>
-      <span className="hand-card-name">{CARD_DEFINITIONS[letter].name}</span>
+      {selected
+        ? <span className={`hand-card-use ${usable ? '' : 'hand-card-use--off'}`}>使用</span>
+        : <span className="hand-card-name">{CARD_DEFINITIONS[letter].name}</span>}
     </button>
   );
 }
@@ -166,43 +170,22 @@ function CardDetailModal({ letter, onClose }: { letter: string; onClose: () => v
 }
 
 /* ─────────────────────────────────────────────
-   Selected card (Use / Summon) — opens above the board, so that the hand
+   What the selected card does — opens above the board, so that the hand
    stays in reach and tapping another card just switches it
 ───────────────────────────────────────────── */
-function CardActionMenu({ card, canUse, canSummon, onUse, onSummon, onCancel, cost }: {
-  card: CardLetter;
-  canUse: boolean;
-  canSummon: boolean;
-  onUse: () => void;
-  onSummon: () => void;
-  onCancel: () => void;
-  cost: number;
-}) {
+function CardInfo({ card, onClose }: { card: CardLetter; onClose: () => void }) {
   const def = CARD_DEFINITIONS[card];
-  if (!def) return null;
   return (
-      <section className="action-menu" data-card={card} aria-label="選んだカード">
-        <button onClick={onCancel} className="action-close-btn" aria-label="閉じる">✕</button>
-        <div className="action-menu-header" aria-live="polite">
-          <div className="action-menu-card-preview">{card}</div>
-          <div className="action-menu-info">
-            <div className="action-menu-name">{def.name} <small>コスト {cost}</small></div>
-            <div className="action-menu-desc">{def.description}</div>
-          </div>
+    <section className="action-menu" aria-label="選んだカード">
+      <button onClick={onClose} className="action-close-btn" aria-label="閉じる">✕</button>
+      <div className="action-menu-header" aria-live="polite">
+        <div className="action-menu-card-preview">{card}</div>
+        <div className="action-menu-info">
+          <div className="action-menu-name">{def.name} <small>コスト {def.cost}</small></div>
+          <div className="action-menu-desc">{def.description}</div>
         </div>
-        <div className="action-menu-buttons">
-          <button onClick={onUse} disabled={!canUse} className="action-btn action-btn--use">
-            <span className="action-btn-icon">✦</span>
-            <span>使用する</span>
-            <span className="action-btn-sub">エフェクト発動</span>
-          </button>
-          <button onClick={onSummon} disabled={!canSummon} className="action-btn action-btn--summon">
-            <span className="action-btn-icon">▼</span>
-            <span>召喚する</span>
-            <span className="action-btn-sub">Uniとして配置</span>
-          </button>
-        </div>
-      </section>
+      </div>
+    </section>
   );
 }
 
@@ -374,6 +357,9 @@ function MatchNotice({ info, foeTurn, moveCount, onClaim }: {
 /* ═════════════════════════════════════════════
    MAIN GAME COMPONENT
 ═════════════════════════════════════════════ */
+/** A quick double tap only selects the card, it doesn't use it */
+const DOUBLE_TAP_MS = 350;
+
 /** The practice match: only what is being taught can be done, explained in a bar at the bottom */
 interface LessonProps {
   allows: (action: GameAction) => boolean;
@@ -395,6 +381,9 @@ export default function Game({ match, onExit, onWin, lesson }: {
   const [showLog, setShowLog] = useState(false);
   const [viewingBoard, setViewingBoard] = useState(false);
   const [earnedTrophies, setEarnedTrophies] = useState<Trophy[]>([]);
+  const selectedAt = useRef(0);
+  const handArea = useRef<HTMLDivElement>(null);
+  const [summonX, setSummonX] = useState(0);
   // While an action is being animated nothing else can be played
   const [busy, setBusy] = useState(false);
   const [castingIdx, setCastingIdx] = useState<number | null>(null);
@@ -612,7 +601,13 @@ export default function Game({ match, onExit, onWin, lesson }: {
   const handleCardClick = (idx: number) => {
     playSound('tap');
     // Cards can also be read while the opponent is playing
-    setSelection(selectedIdx === idx ? null : { idx, card: player.hand[idx] });
+    if (selectedIdx !== idx) {
+      selectedAt.current = Date.now();
+      setSelection({ idx, card: player.hand[idx] });
+    } else if (Date.now() - selectedAt.current > DOUBLE_TAP_MS) {
+      if (canUseSelected) handleUseCard();
+      else setSelection(null);
+    }
   };
 
   const handleUseCard = () => {
@@ -668,7 +663,25 @@ export default function Game({ match, onExit, onWin, lesson }: {
     canUseEffect(gameState, 'player1', selectedCard) &&
     (selectedCard !== 'W' || opponent.commonGraveyard.length > 0)
   ) : false;
-  const playerCanSummonCard = canSummonCard(gameState, 'player1');
+  const canUseSelected = !!selectedCard && playerCanUseEffect
+    && permitted({ type: 'USE_EFFECT_CARD', playerId: 'player1', card: selectedCard });
+  const canSummonSelected = !!selectedCard && canSummonCard(gameState, 'player1')
+    && permitted({ type: 'SUMMON_UNI', playerId: 'player1', card: selectedCard });
+  const choosing = !!selectedCard && canPlay;
+
+  /* ── The summon button sits right above the selected card, inside the screen ── */
+  useLayoutEffect(() => {
+    if (selectedIdx === null) return;
+    const place = () => {
+      const area = handArea.current!;
+      const card = area.querySelector('.hand-row')!.children[selectedIdx] as HTMLElement;
+      const middle = card.getBoundingClientRect().left + card.offsetWidth / 2 - area.getBoundingClientRect().left;
+      setSummonX(Math.min(Math.max(middle, 56), area.clientWidth - 56));
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [selectedIdx, player.hand.length]);
 
   const handleResolveSelection = (selected: CardLetter[]) => {
     perform({ type: 'RESOLVE_SELECTION', selectedCards: selected });
@@ -708,15 +721,7 @@ export default function Game({ match, onExit, onWin, lesson }: {
       <div className="card-top">
         {!lesson && <CardIndex onOpen={setDetailCard} />}
         {selectedCard && !gameState.selectionState && gameState.status === 'playing' && (
-          <CardActionMenu
-            card={selectedCard}
-            canUse={permitted({ type: 'USE_EFFECT_CARD', playerId: 'player1', card: selectedCard }) && playerCanUseEffect}
-            canSummon={permitted({ type: 'SUMMON_UNI', playerId: 'player1', card: selectedCard }) && playerCanSummonCard}
-            cost={CARD_DEFINITIONS[selectedCard].cost}
-            onUse={handleUseCard}
-            onSummon={handleSummonCard}
-            onCancel={() => setSelection(null)}
-          />
+          <CardInfo card={selectedCard} onClose={() => setSelection(null)} />
         )}
       </div>
 
@@ -870,7 +875,7 @@ export default function Game({ match, onExit, onWin, lesson }: {
       </main>
 
       {/* ── Action buttons ── */}
-      <div className="action-row">
+      <div className={`action-row ${choosing ? 'action-row--away' : ''}`} onClick={() => setSelection(null)}>
         {player.unis.length > 0 && (
           <button
             onClick={handleAttackAll}
@@ -891,12 +896,19 @@ export default function Game({ match, onExit, onWin, lesson }: {
       </div>
 
       {/* ── Player Hand ── */}
+      <div ref={handArea} className="hand-area">
+      {choosing && (
+        <button className="hand-summon" style={{ left: summonX }} onClick={handleSummonCard} disabled={!canSummonSelected}>
+          召喚
+        </button>
+      )}
       <div className="hand-row hand-row--player" data-fx="player1-hand">
         {player.hand.map((card: CardLetter, idx: number) => (
           <HandCard
             key={`${card}-${idx}`}
             letter={card}
             selected={selectedIdx === idx}
+            usable={canUseSelected}
             onClick={() => handleCardClick(idx)}
             onRightClick={() => setDetailCard(card)}
             dimmed={!canPlay || !player.canPlayCards}
@@ -904,7 +916,8 @@ export default function Game({ match, onExit, onWin, lesson }: {
           />
         ))}
       </div>
-      {!lesson && <div className="hand-hint">カードを押すと、上に効果が出ます</div>}
+      </div>
+      {!lesson && <div className="hand-hint">{canUseSelected ? '同じカードをもう一度押すと使用します' : 'カードを押すと、上に効果が出ます'}</div>}
 
       {/* ── Game Log ── */}
       {lesson ? lesson.bar : <GameLogPanel logs={gameState.log} show={showLog} onToggle={() => setShowLog(!showLog)} onOpenCard={setDetailCard} />}
