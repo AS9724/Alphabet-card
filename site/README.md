@@ -4,7 +4,7 @@
 
 - 組み立て: リポジトリの一番上で `npm run build:site` → `site/dist/` ができる
 - 公開先は Vercel。`main` に送ると自動で更新される（設定は一番上の `vercel.json`）
-- シェア画像などに使うURLは Vercel のドメインが自動で入る。別の場所に置くときだけ `site.json` の `url` に書く
+- シェア画像などに使うURLは `site.json` の `url`。ドメインを変えたらここも直す
 - サイト名・紹介文・並び順も `site.json`
 
 ## ゲームを足す
