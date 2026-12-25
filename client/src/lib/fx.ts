@@ -418,8 +418,18 @@ export async function attack(by: PlayerId, attacker: PlayerState, defender: Play
     if (id !== run) return;
   }
 
-  const chargers = attacker.canDirectAttack ? attacker.unis.slice(pairs) : [];
+  const survivors = attacker.unis.slice(pairs);
+  if (survivors.length > 0 && !attacker.canDirectAttack) {
+    callout(by, '直接攻撃は不可', '#6b6b6b');
+    await wait(500);
+  }
+  const chargers = attacker.canDirectAttack ? survivors : [];
   if (chargers.length === 0) return;
+  if (pairs > 0) {
+    callout(by, `残り${chargers.length}体で直接攻撃！`, RED);
+    await wait(650);
+    if (id !== run) return;
+  }
   const goal = centerOf(zoneEl(foeOf(by), 'panel'));
   const away = by === 'player1' ? 1 : -1;
   if (!still && !skipping) {

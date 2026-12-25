@@ -216,101 +216,64 @@ function SelectionOverlay({ state, onResolve }: {
   // Indices, not letters: the choices can contain duplicates
   const [selected, setSelected] = useState<number[]>([]);
 
-  if (state.type === 'QUEST') {
-    const cards = state.cards ?? [];
-    const required = Math.min(GAME_CONSTANTS.QUEST_RETURN, cards.length);
-    const isReady = selected.length === required;
-    return (
-      <div className="modal-overlay selection-overlay">
-        <div className="selection-modal selection-modal--large animate-fade-in max-w-4xl max-h-[90vh] overflow-y-auto">
-          <h2 className="text-xl font-black mb-4">Quest: デッキに戻す{required}枚を選択</h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-2">
-            {cards.map((c: CardLetter, i: number) => {
-              const def = CARD_DEFINITIONS[c];
-              if (!def) return null;
-              const isSelected = selected.includes(i);
-              return (
-                <button
-                  key={`${c}-${i}`}
-                  className={`flex flex-col text-left p-3 rounded-xl border-2 transition-all ${isSelected ? 'border-red-500 bg-red-50 ring-4 ring-red-500/10' : 'border-gray-200 hover:border-gray-400'}`}
-                  onClick={() => {
-                    if (isSelected) setSelected(selected.filter(x => x !== i));
-                    else if (selected.length < required) setSelected([...selected, i]);
-                  }}
-                >
-                  <div className="flex justify-between items-center w-full mb-1">
-                    <span className="font-black text-xl">{c}</span>
-                    <span className="text-[10px] font-bold bg-gray-200 px-1.5 py-0.5 rounded">コスト {def.cost}</span>
-                  </div>
-                  <span className="text-sm font-bold truncate w-full">{def.name}</span>
-                  <span className="text-[10px] text-gray-500 mt-1 line-clamp-3 leading-tight">{def.description}</span>
-                  {isSelected && <div className="mt-2 text-[10px] font-bold text-red-600 uppercase tracking-tighter">選択済み (戻す)</div>}
-                </button>
-              )
-            })}
-          </div>
-          <button
-            disabled={!isReady}
-            onClick={() => onResolve(selected.map(i => cards[i]))}
-            className="selection-submit mt-6 w-full text-lg py-3 sticky bottom-0 z-10 shadow-xl"
-          >
-            決定して戻す
-          </button>
+  const isQuest = state.type === 'QUEST';
+  const cards = state.type === 'JOKER_SELECT'
+    ? (Object.keys(CARD_DEFINITIONS) as CardLetter[])
+    : (state.cards ?? []);
+  const required = isQuest ? Math.min(GAME_CONSTANTS.QUEST_RETURN, cards.length) : 1;
+  const missing = required - selected.length;
+
+  const toggle = (i: number) => {
+    playSound('tap');
+    if (selected.includes(i)) setSelected(selected.filter(x => x !== i));
+    else if (!isQuest) setSelected([i]);
+    else if (missing > 0) setSelected([...selected, i]);
+  };
+
+  const title = isQuest
+    ? `Quest：デッキに戻す${required}枚を選ぶ`
+    : state.type === 'JOKER_SELECT'
+      ? 'Joker：手札に加える1枚を選ぶ'
+      : 'Mirror：相手が使ったカードから1枚を選ぶ';
+
+  return (
+    <div className="modal-overlay selection-overlay">
+      <div className="selection-modal animate-fade-in" role="dialog" aria-modal="true" aria-label={title}>
+        <h2>{title}</h2>
+        <div className="selection-list">
+          {cards.map((c, i) => {
+            const def = CARD_DEFINITIONS[c];
+            const isSelected = selected.includes(i);
+            return (
+              <button
+                key={`${c}-${i}`}
+                className={`selection-card ${isSelected ? 'selection-card--on' : ''} ${isQuest ? 'selection-card--return' : ''}`}
+                aria-pressed={isSelected}
+                disabled={isQuest && missing === 0 && !isSelected}
+                onClick={() => toggle(i)}
+              >
+                <span className="selection-card-letter">{c}</span>
+                <span className="selection-card-text">
+                  <span className="selection-card-head">
+                    <b>{def.name}</b>
+                    <span>{isSelected ? (isQuest ? '戻す' : '選択中') : `コスト ${def.cost}`}</span>
+                  </span>
+                  <span className="selection-card-desc">{def.description}</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
+        <button
+          disabled={missing > 0}
+          onClick={() => onResolve(selected.map(i => cards[i]))}
+          className="selection-submit"
+        >
+          {missing > 0 ? `あと${missing}枚選んでください` : isQuest ? `この${required}枚を戻す` : '手札に加える'}
+        </button>
       </div>
-    );
-  }
-
-  if (state.type === 'JOKER_SELECT' || state.type === 'MIRROR_SELECT') {
-    const options = state.type === 'JOKER_SELECT'
-      ? (Object.keys(CARD_DEFINITIONS) as CardLetter[])
-      : (state.cards ?? []);
-
-    const isReady = selected.length === 1;
-
-    return (
-      <div className="modal-overlay selection-overlay">
-        <div className="selection-modal selection-modal--large animate-fade-in max-w-4xl max-h-[90vh] overflow-y-auto">
-          <h2 className="text-xl font-black mb-4">
-            {state.type === 'JOKER_SELECT' ? 'Joker: 手札に加えるカードを選択' : 'Mirror: 相手が直前に使用したカードから選択'}
-          </h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-2">
-            {options.map((c: CardLetter, i: number) => {
-              const def = CARD_DEFINITIONS[c];
-              if (!def) return null;
-              return (
-                <button
-                  key={`${c}-${i}`}
-                  className={`flex flex-col text-left p-3 rounded-xl border-2 transition-all ${selected.includes(i) ? 'border-black bg-gray-100 ring-4 ring-black/10' : 'border-gray-200 hover:border-gray-400'}`}
-                  onClick={() => {
-                    setSelected(selected.includes(i) ? [] : [i]);
-                  }}
-                >
-                  <div className="flex justify-between items-center w-full mb-1">
-                    <span className="font-black text-xl">{c}</span>
-                    <span className="text-[10px] font-bold bg-gray-200 px-1.5 py-0.5 rounded">コスト {def.cost}</span>
-                  </div>
-                  <span className="text-sm font-bold truncate w-full">{def.name}</span>
-                  <span className="text-[10px] text-gray-500 mt-1 line-clamp-3 leading-tight">{def.description}</span>
-                </button>
-              )
-            })}
-          </div>
-          <button
-            disabled={!isReady}
-            onClick={() => onResolve(selected.map(i => options[i]))}
-            className="selection-submit mt-6 w-full text-lg py-3 sticky bottom-0 z-10 shadow-xl"
-          >
-            決定して手札に加える
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-
-
-  return null;
+    </div>
+  );
 }
 
 /* ─────────────────────────────────────────────
@@ -570,6 +533,16 @@ export default function Game() {
 
   const MAX_FIELD = 5;
 
+  // What the attack will do: Unis cancel out one for one, the rest hit the AI directly
+  const attackPairs = Math.min(player.unis.length, opponent.unis.length);
+  const directDamage = player.canDirectAttack
+    ? player.unis.slice(attackPairs).reduce((sum, u) => sum + u.attack, 0)
+    : 0;
+  const attackPreview = [
+    attackPairs > 0 && `${attackPairs}体と相打ち`,
+    directDamage > 0 && `${directDamage}ダメージ`,
+  ].filter(Boolean).join('＋') || '直接攻撃は不可';
+
   return (
     <div className="game-root">
 
@@ -734,7 +707,8 @@ export default function Game() {
             disabled={!canPlay || !canAttack(gameState, 'player1')}
             className="game-btn game-btn--attack"
           >
-            攻撃 ({player.unis.reduce((sum, u) => sum + u.attack, 0)})
+            攻撃
+            <span className="game-btn-sub">{attackPreview}</span>
           </button>
         )}
         <button

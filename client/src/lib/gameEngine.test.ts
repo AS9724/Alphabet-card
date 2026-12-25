@@ -116,6 +116,18 @@ describe("Unis", () => {
     expect(s.player2.commonGraveyard).toEqual(["B"]);
   });
 
+  it("5 Unis against 3: the 2 left over hit the player for 2000", () => {
+    const team = (n: number, id: string) =>
+      Array.from({ length: n }, (_, i) => uni(`${id}${i}`, "A"));
+    const s = gameReducer(
+      setup({ unis: team(5, "a") }, { unis: team(3, "b") }),
+      { type: "ATTACK_ALL", playerId: "player1" }
+    );
+    expect(s.player1.unis).toHaveLength(2);
+    expect(s.player2.unis).toHaveLength(0);
+    expect(s.player2.life).toBe(8000);
+  });
+
   it("after Infinity, Unis can fight Unis but not the player", () => {
     let s = use(setup({ hand: ["I"] }), "I");
     expect(canAttack(s, "player1")).toBe(false);
