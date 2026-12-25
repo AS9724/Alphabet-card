@@ -253,6 +253,48 @@
   color: #fca5a5;
 }
 
+/* ── All cards, scrolls sideways on phones ── */
+.card-index {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 4px 0.75rem;
+  overflow-x: auto;
+  background: var(--ink);
+  scrollbar-width: none;
+}
+
+.card-index::-webkit-scrollbar {
+  display: none;
+}
+
+.card-index-btn {
+  flex: 1 0 34px;
+  max-width: 48px;
+  height: 38px;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.card-index-btn:first-child {
+  margin-left: auto;
+}
+
+.card-index-btn:last-child {
+  margin-right: auto;
+}
+
+.card-index-btn:hover {
+  background: #dbeafe;
+}
+
+.game-root .card-index-btn:focus-visible {
+  outline-offset: -3px;
+}
+
 /* ── Board ── */
 .board {
   flex: 1;
@@ -771,6 +813,25 @@
   border-left-color: var(--line);
 }
 
+.log-entry--card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 34px;
+  text-align: left;
+}
+
+.log-look {
+  flex-shrink: 0;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid #2563eb;
+  border-radius: 4px;
+  color: #1d4ed8;
+  font-weight: 700;
+}
+
 .log-turn {
   font-weight: 700;
   color: var(--muted-ink);
@@ -779,7 +840,7 @@
 
 @media (min-width: 640px) {
   .game-root {
-    --card-w: clamp(56px, 10.5dvh, 88px);
+    --card-w: clamp(52px, 9.4dvh, 88px);
   }
 
   .hand-row {
@@ -812,20 +873,41 @@
   }
 }
 
+/* Short phones: keep the whole board on screen */
+@media (max-width: 639px) and (max-height: 660px) {
+  .game-root {
+    --card-w: 38px;
+  }
+
+  .board {
+    gap: 0.25rem;
+    padding-block: 0.25rem;
+  }
+
+  .card-index-btn {
+    height: 34px;
+  }
+
+  .hand-row--opp {
+    zoom: 0.65;
+  }
+}
+
 @media (min-width: 1024px) {
   .game-root {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 280px;
-    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
   }
 
-  .game-root > .top-bar {
+  .game-root > .top-bar,
+  .game-root > .card-index {
     grid-column: 1 / -1;
   }
 
   .log-panel {
     grid-column: 2;
-    grid-row: 2 / -1;
+    grid-row: 3 / -1;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -1192,8 +1274,8 @@
 }
 
 .modal-card-desc {
-  font-size: 0.85rem;
-  color: #666;
+  font-size: 0.95rem;
+  color: #333;
   margin: 0 1.5rem;
   line-height: 1.6;
 }

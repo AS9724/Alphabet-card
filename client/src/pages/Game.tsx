@@ -280,10 +280,27 @@ function SelectionOverlay({ state, onResolve }: {
 /* ─────────────────────────────────────────────
    Game Log
 ───────────────────────────────────────────── */
-function GameLogPanel({ logs, show, onToggle }: {
+/** The card a log line is about, e.g. "Attack(A)を使用" */
+const loggedCard = (action: string) => action.match(/\(([A-Z])(?:を使用)?\)/)?.[1];
+
+/** All 26 cards, to look up an effect at any time */
+function CardIndex({ onOpen }: { onOpen: (letter: string) => void }) {
+  return (
+    <nav className="card-index" aria-label="カード一覧">
+      {Object.values(CARD_DEFINITIONS).map(card => (
+        <button key={card.letter} className="card-index-btn" onClick={() => onOpen(card.letter)} aria-label={`${card.letter} ${card.name}の効果を見る`}>
+          {card.letter}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+function GameLogPanel({ logs, show, onToggle, onOpenCard }: {
   logs: Array<{ turn: number; action: string; player: string }>;
   show: boolean;
   onToggle: () => void;
+  onOpenCard: (letter: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -300,11 +317,17 @@ function GameLogPanel({ logs, show, onToggle }: {
         <span className="log-toggle-arrow">{show ? '▼' : '▲'}</span>
       </button>
       <div ref={ref} className="log-scroll">
-        {logs.slice(-40).map((log, i) => (
-          <div key={i} className={`log-entry ${log.player === 'player1' ? 'log-entry--self' : 'log-entry--opp'}`}>
-            <span className="log-turn">T{log.turn}</span> {log.action}
-          </div>
-        ))}
+        {logs.slice(-40).map((log, i) => {
+          const card = loggedCard(log.action);
+          const className = `log-entry ${log.player === 'player1' ? 'log-entry--self' : 'log-entry--opp'}`;
+          const line = <><span className="log-turn">T{log.turn}</span> {log.action}</>;
+          return card ? (
+            <button key={i} className={`${className} log-entry--card`} onClick={() => onOpenCard(card)}>
+              <span>{line}</span>
+              <span className="log-look">効果</span>
+            </button>
+          ) : <div key={i} className={className}>{line}</div>;
+        })}
       </div>
     </aside>
   );
@@ -668,6 +691,8 @@ export default function Game({ match, onExit, onWin }: {
         </div>
       </header>
 
+      <CardIndex onOpen={setDetailCard} />
+
       {match && gameState.status === 'playing' && (
         <MatchNotice
           info={info}
@@ -855,7 +880,7 @@ export default function Game({ match, onExit, onWin }: {
       <div className="hand-hint">{canPlay ? 'カードを選んで「使用」か「召喚」' : 'カードを選ぶと効果を確認できます'}</div>
 
       {/* ── Game Log ── */}
-      <GameLogPanel logs={gameState.log} show={showLog} onToggle={() => setShowLog(!showLog)} />
+      <GameLogPanel logs={gameState.log} show={showLog} onToggle={() => setShowLog(!showLog)} onOpenCard={setDetailCard} />
 
       {/* ── Battle effects ── */}
       <div ref={fxLayer} className="fx-layer" aria-hidden="true"><canvas /></div>
