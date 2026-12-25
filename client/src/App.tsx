@@ -9,6 +9,7 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import { GameProvider } from "./contexts/GameContext";
 import Home from "./pages/Home";
 import Game from "./pages/Game";
+import Tutorial from "./pages/Tutorial";
 
 // Loaded only when someone plays online: it brings the Firebase library along
 const Online = lazy(() => import("./pages/Online"));
@@ -26,6 +27,7 @@ function Router() {
       <Route path="/game">
         <Game />
       </Route>
+      <Route path="/tutorial" component={Tutorial} />
       <Route path="/online/:word?">
         <Suspense fallback={null}>
           <Online />

@@ -57,6 +57,11 @@ export default function Home() {
             ネット対戦
           </button>
         )}
+        <div className="mt-4">
+          <button onClick={() => setLocation('/tutorial')} className="game-btn game-btn--online px-6 py-3">
+            はじめての方：遊び方を練習する
+          </button>
+        </div>
       </header>
 
       <main className="max-w-4xl mx-auto px-6 py-12">

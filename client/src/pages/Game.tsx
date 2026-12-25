@@ -181,7 +181,7 @@ function CardActionMenu({ card, canUse, canSummon, onUse, onSummon, onCancel, co
   const def = CARD_DEFINITIONS[card];
   if (!def) return null;
   return (
-      <section className="action-menu" aria-label="選んだカード">
+      <section className="action-menu" data-card={card} aria-label="選んだカード">
         <button onClick={onCancel} className="action-close-btn" aria-label="閉じる">✕</button>
         <div className="action-menu-header" aria-live="polite">
           <div className="action-menu-card-preview">{card}</div>
@@ -374,11 +374,20 @@ function MatchNotice({ info, foeTurn, moveCount, onClaim }: {
 /* ═════════════════════════════════════════════
    MAIN GAME COMPONENT
 ═════════════════════════════════════════════ */
-export default function Game({ match, onExit, onWin }: {
+/** The practice match: only what is being taught can be done, explained in a bar at the bottom */
+interface LessonProps {
+  allows: (action: GameAction) => boolean;
+  bar: React.ReactNode;
+  onPlay: () => void;
+  onAgain: () => void;
+}
+
+export default function Game({ match, onExit, onWin, lesson }: {
   match?: Match;
   onExit?: () => void;
   /** Counts a win for the ranking and returns the new total */
   onWin?: () => Promise<number>;
+  lesson?: LessonProps;
 }) {
   const { state: gameState, dispatch } = useGame();
   const [selection, setSelection] = useState<{ idx: number; card: CardLetter } | null>(null);
@@ -397,6 +406,7 @@ export default function Game({ match, onExit, onWin }: {
   const [askedRematch, setAskedRematch] = useState(false);
   const info = useSyncExternalStore(match?.subscribeInfo ?? NO_SUBSCRIPTION, match?.getInfo ?? (() => FRESH_INFO));
   const foeName = match?.foeName ?? 'AI';
+  const practice = !!lesson;
 
   const [playerFloatingTexts, setPlayerFloatingTexts] = useState<FloatingTextEffect[]>([]);
   const [oppFloatingTexts, setOppFloatingTexts] = useState<FloatingTextEffect[]>([]);
@@ -579,11 +589,11 @@ export default function Game({ match, onExit, onWin }: {
 
   /* ── Trophies: checked once when the player wins ── */
   useEffect(() => {
-    if (gameState.status === 'player1-win') {
+    if (gameState.status === 'player1-win' && !practice) {
       const earned = checkAchievements(gameState, 'player1');
       if (earned.length > 0) setEarnedTrophies(earned);
     }
-  }, [gameState]);
+  }, [gameState, practice]);
 
   /* ── Esc closes the open card dialogs ── */
   useEffect(() => {
@@ -633,7 +643,7 @@ export default function Game({ match, onExit, onWin }: {
       setLocation('/');
       return;
     }
-    if (gameState.status === 'playing' && !info.rejected && !window.confirm('対戦をやめますか？ あなたの負けになります。')) return;
+    if (!lesson && gameState.status === 'playing' && !info.rejected && !window.confirm('対戦をやめますか？ あなたの負けになります。')) return;
     onExit?.();
   };
 
@@ -651,6 +661,8 @@ export default function Game({ match, onExit, onWin }: {
     prevPlayerLife.current = GAME_CONSTANTS.INITIAL_LIFE;
     prevOppLife.current = GAME_CONSTANTS.INITIAL_LIFE;
   };
+
+  const permitted = (action: GameAction) => canPlay && (!lesson || lesson.allows(action));
 
   const playerCanUseEffect = selectedCard ? (
     canUseEffect(gameState, 'player1', selectedCard) &&
@@ -675,7 +687,7 @@ export default function Game({ match, onExit, onWin }: {
   ].filter(Boolean).join('＋') || '直接攻撃は不可';
 
   return (
-    <div className="game-root">
+    <div className={`game-root ${lesson ? 'game-root--lesson' : ''}`}>
 
       {/* ── Top bar ── */}
       <header className="top-bar">
@@ -689,17 +701,17 @@ export default function Game({ match, onExit, onWin }: {
         </div>
         <div className="top-info">
           <SoundButton />
-          <button onClick={match ? handleLeave : handleReset} className="top-btn">{match ? '降参' : 'リセット'}</button>
+          <button onClick={match ? handleLeave : handleReset} className="top-btn">{lesson ? 'やめる' : match ? '降参' : 'リセット'}</button>
         </div>
       </header>
 
       <div className="card-top">
-        <CardIndex onOpen={setDetailCard} />
+        {!lesson && <CardIndex onOpen={setDetailCard} />}
         {selectedCard && !gameState.selectionState && gameState.status === 'playing' && (
           <CardActionMenu
             card={selectedCard}
-            canUse={canPlay && playerCanUseEffect}
-            canSummon={canPlay && playerCanSummonCard}
+            canUse={permitted({ type: 'USE_EFFECT_CARD', playerId: 'player1', card: selectedCard }) && playerCanUseEffect}
+            canSummon={permitted({ type: 'SUMMON_UNI', playerId: 'player1', card: selectedCard }) && playerCanSummonCard}
             cost={CARD_DEFINITIONS[selectedCard].cost}
             onUse={handleUseCard}
             onSummon={handleSummonCard}
@@ -708,7 +720,7 @@ export default function Game({ match, onExit, onWin }: {
         )}
       </div>
 
-      {match && gameState.status === 'playing' && (
+      {match && !lesson && gameState.status === 'playing' && (
         <MatchNotice
           info={info}
           foeTurn={!isPlayerTurn}
@@ -862,7 +874,7 @@ export default function Game({ match, onExit, onWin }: {
         {player.unis.length > 0 && (
           <button
             onClick={handleAttackAll}
-            disabled={!canPlay || !canAttack(gameState, 'player1')}
+            disabled={!permitted({ type: 'ATTACK_ALL', playerId: 'player1' }) || !canAttack(gameState, 'player1')}
             className="game-btn game-btn--attack"
           >
             攻撃
@@ -871,7 +883,7 @@ export default function Game({ match, onExit, onWin }: {
         )}
         <button
           onClick={handleEndTurn}
-          disabled={!canPlay}
+          disabled={!permitted({ type: 'END_TURN' })}
           className="game-btn game-btn--end"
         >
           ターン終了
@@ -892,10 +904,10 @@ export default function Game({ match, onExit, onWin }: {
           />
         ))}
       </div>
-      <div className="hand-hint">カードを押すと、上に効果が出ます</div>
+      {!lesson && <div className="hand-hint">カードを押すと、上に効果が出ます</div>}
 
       {/* ── Game Log ── */}
-      <GameLogPanel logs={gameState.log} show={showLog} onToggle={() => setShowLog(!showLog)} onOpenCard={setDetailCard} />
+      {lesson ? lesson.bar : <GameLogPanel logs={gameState.log} show={showLog} onToggle={() => setShowLog(!showLog)} onOpenCard={setDetailCard} />}
 
       {/* ── Battle effects ── */}
       <div ref={fxLayer} className="fx-layer" aria-hidden="true"><canvas /></div>
@@ -920,7 +932,7 @@ export default function Game({ match, onExit, onWin }: {
                 {gameState.status === 'player1-win' ? 'VICTORY' : 'DEFEAT'}
               </div>
               <div className="gameover-subtitle">
-                {gameState.status === 'player1-win' ? 'おめでとうございます！' : '次回に期待！'}
+                {lesson ? 'これで基本はばっちりです！' : gameState.status === 'player1-win' ? 'おめでとうございます！' : '次回に期待！'}
               </div>
             </div>
             <div className="gameover-body">
@@ -947,7 +959,16 @@ export default function Game({ match, onExit, onWin }: {
                 <p className="gameover-wins">ランダム対戦 通算{totalWins}勝</p>
               )}
 
-              {match ? (
+              {lesson ? (
+                <>
+                  <p className="lesson-tip">
+                    カードはA〜Zの26種類。試合中は、画面の上に並ぶA〜Zを押すと、いつでも効果を調べられます。
+                  </p>
+                  <button onClick={lesson.onPlay} className="gameover-btn gameover-btn--play">AIと対戦する</button>
+                  <button onClick={lesson.onAgain} className="gameover-btn gameover-btn--home">もう一度練習する</button>
+                  <button onClick={onExit} className="gameover-btn gameover-btn--home">トップに戻る</button>
+                </>
+              ) : match ? (
                 <>
                   <button
                     onClick={() => { match.rematch(); setAskedRematch(true); }}
@@ -964,9 +985,9 @@ export default function Game({ match, onExit, onWin }: {
                   <button onClick={() => { handleReset(); setLocation('/'); }} className="gameover-btn gameover-btn--home">ホーム</button>
                 </>
               )}
-              <button onClick={() => { setViewingBoard(true); setShowLog(true); }} className="gameover-btn bg-gray-200 text-black hover:bg-gray-300 mt-2">
+              {!lesson && <button onClick={() => { setViewingBoard(true); setShowLog(true); }} className="gameover-btn bg-gray-200 text-black hover:bg-gray-300 mt-2">
                 盤面・ログを見る
-              </button>
+              </button>}
             </div>
           </div>
         </div>
