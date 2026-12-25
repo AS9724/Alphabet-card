@@ -1,44 +1,64 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useGame } from '@/contexts/GameContext';
 import { CARD_DEFINITIONS, CardLetter, GAME_CONSTANTS, GameState } from '@/lib/gameTypes';
 import { canAttack, canUseEffect, canSummonCard } from '@/lib/gameEngine';
 import { getNextAIAction, getAIDelayMs } from '@/lib/ai';
+import type { GameAction } from '@/lib/gameEngine';
+import * as fx from '@/lib/fx';
+import { isMuted, playSound, setMuted, unlockSound } from '@/lib/sound';
 import { checkAchievements, Trophy } from '@/lib/trophyStore';
 import { useLocation } from 'wouter';
 
 /* ─────────────────────────────────────────────
-   Effect Popup — appears center screen when
-   an effect card is used.
+   LP that counts to its new value
 ───────────────────────────────────────────── */
-function EffectPopup({ card, onDone }: { card: CardLetter | null; onDone: () => void }) {
+function LifeNumber({ value, className }: { value: number; className: string }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+
   useEffect(() => {
-    if (card) {
-      const t = setTimeout(onDone, 1800);
-      return () => clearTimeout(t);
-    }
-  }, [card, onDone]);
+    const start = from.current;
+    if (start === value) return;
+    const began = performance.now();
+    let frame = requestAnimationFrame(function step(now) {
+      const t = Math.min(1, Math.max(0, now - began) / 550);
+      from.current = Math.round(start + (value - start) * (1 - (1 - t) ** 3));
+      setShown(from.current);
+      if (t < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
 
-  if (!card) return null;
-  const def = CARD_DEFINITIONS[card];
-  if (!def) return null;
+  return <span className={className}>{shown}</span>;
+}
 
+/* ─────────────────────────────────────────────
+   Sound on / off
+───────────────────────────────────────────── */
+function SoundButton() {
+  const [off, setOff] = useState(isMuted);
   return (
-    <div className="effect-popup-overlay" onClick={onDone}>
-      <div className="effect-popup" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-        <div className="effect-popup-letter">{card}</div>
-        <div className="effect-popup-name">{def.name}</div>
-        <div className="effect-popup-desc">{def.description}</div>
-      </div>
-    </div>
+    <button
+      className="top-btn"
+      aria-pressed={!off}
+      aria-label="効果音"
+      onClick={() => {
+        setMuted(!off);
+        setOff(!off);
+        playSound('tap');
+      }}
+    >
+      音 {off ? 'OFF' : 'ON'}
+    </button>
   );
 }
 
 /* ─────────────────────────────────────────────
    Face‑down card (opponent's hand)
 ───────────────────────────────────────────── */
-function CardBack({ small }: { small?: boolean }) {
+function CardBack({ away }: { away?: boolean }) {
   return (
-    <div className={`card-back-display ${small ? 'card-sm' : ''}`}>
+    <div className={`card-back-display ${away ? 'hand-card--away' : ''}`}>
       <div className="card-back-pattern">✦</div>
     </div>
   );
@@ -47,9 +67,9 @@ function CardBack({ small }: { small?: boolean }) {
 /* ─────────────────────────────────────────────
    Uni card on field (face‑down, shows ATK)
 ───────────────────────────────────────────── */
-function FieldCard({ attack, isOpponent, isAttacking }: { attack: number; isOpponent: boolean; isAttacking?: boolean }) {
+function FieldCard({ id, attack, isOpponent, order }: { id: string; attack: number; isOpponent: boolean; order: number }) {
   return (
-    <div className={`field-card ${isOpponent ? 'field-card--opp' : 'field-card--own'} ${isAttacking ? 'uni-attacking' : ''}`}>
+    <div data-uni={id} style={{ animationDelay: `${order * 90}ms` }} className={`field-card ${isOpponent ? 'field-card--opp' : 'field-card--own'}`}>
       <div className="field-card-img-container">
         <img src={`${import.meta.env.BASE_URL}uni.webp`} alt="Uni" className="field-card-img" />
       </div>
@@ -87,19 +107,20 @@ function EmptySlot() {
 /* ─────────────────────────────────────────────
    Hand card (player — shows letter)
 ───────────────────────────────────────────── */
-function HandCard({ letter, selected, onClick, onRightClick, dimmed }: {
+function HandCard({ letter, selected, onClick, onRightClick, dimmed, away }: {
   letter: CardLetter;
   selected: boolean;
   onClick: () => void;
   onRightClick: () => void;
   dimmed?: boolean;
+  away?: boolean;
 }) {
   return (
     <button
       onClick={onClick}
       onContextMenu={(e: React.MouseEvent) => { e.preventDefault(); onRightClick(); }}
       aria-label={`${letter} ${CARD_DEFINITIONS[letter].name}（コスト${CARD_DEFINITIONS[letter].cost}）`}
-      className={`hand-card ${selected ? 'hand-card--selected' : ''} ${dimmed ? 'hand-card--dimmed' : ''}`}
+      className={`hand-card ${selected ? 'hand-card--selected' : ''} ${dimmed ? 'hand-card--dimmed' : ''} ${away ? 'hand-card--away' : ''}`}
     >
       <span className="hand-card-cost">{CARD_DEFINITIONS[letter].cost}</span>
       <span className="hand-card-letter">{letter}</span>
@@ -335,18 +356,21 @@ export default function Game() {
   const [showLog, setShowLog] = useState(false);
   const [viewingBoard, setViewingBoard] = useState(false);
   const [earnedTrophies, setEarnedTrophies] = useState<Trophy[]>([]);
-  const [effectPopupCard, setEffectPopupCard] = useState<CardLetter | null>(null);
+  // While an action is being animated nothing else can be played
+  const [busy, setBusy] = useState(false);
+  const [castingIdx, setCastingIdx] = useState<number | null>(null);
+  const [showResult, setShowResult] = useState(false);
   const [, setLocation] = useLocation();
 
   const [playerFloatingTexts, setPlayerFloatingTexts] = useState<FloatingTextEffect[]>([]);
   const [oppFloatingTexts, setOppFloatingTexts] = useState<FloatingTextEffect[]>([]);
-  const [playerAttacking, setPlayerAttacking] = useState(false);
-  const [oppAttacking, setOppAttacking] = useState(false);
 
   const prevPlayerLife = useRef(gameState.player1.life);
   const prevOppLife = useRef(gameState.player2.life);
-  const prevPlayerAttacked = useRef(gameState.player1.attackedThisTurn);
-  const prevOppAttacked = useRef(gameState.player2.attackedThisTurn);
+  const prevState = useRef(gameState);
+  const lastAction = useRef<GameAction | null>(null);
+  const positions = useRef(new Map<string, DOMRect>());
+  const fxLayer = useRef<HTMLDivElement>(null);
 
   const isPlayerTurn = gameState.currentPlayer === 'player1';
   const player = gameState.player1;
@@ -371,32 +395,103 @@ export default function Game() {
     }
   }, [player.life, opponent.life]);
 
-  // Track Attack animations
+  /* ── Effects layer, and sound: allowed by the browser from the first tap on ── */
   useEffect(() => {
-    if (player.attackedThisTurn && !prevPlayerAttacked.current) {
-      setPlayerAttacking(true);
-      setTimeout(() => setPlayerAttacking(false), 800);
-    }
-    prevPlayerAttacked.current = player.attackedThisTurn;
+    const events = ['pointerdown', 'click', 'keydown'];
+    events.forEach(type => window.addEventListener(type, unlockSound));
+    unlockSound();
+    const unmount = fx.mountFx(fxLayer.current!);
+    return () => {
+      events.forEach(type => window.removeEventListener(type, unlockSound));
+      unmount();
+    };
+  }, []);
 
-    if (opponent.attackedThisTurn && !prevOppAttacked.current) {
-      setOppAttacking(true);
-      setTimeout(() => setOppAttacking(false), 800);
+  /* ── A tap skips the animation that is playing ── */
+  useEffect(() => {
+    if (!busy) return;
+    window.addEventListener('pointerdown', fx.skipFx);
+    return () => window.removeEventListener('pointerdown', fx.skipFx);
+  }, [busy]);
+
+  /* ── Every action goes through here: animate it, then let the rules apply it ── */
+  const perform = useCallback(async (action: GameAction, handIdx?: number) => {
+    const isCurrent = fx.beginFx();
+    if (action.type === 'USE_EFFECT_CARD' || action.type === 'ATTACK_ALL') {
+      const by = action.playerId;
+      const foe = gameState[by === 'player1' ? 'player2' : 'player1'];
+      setBusy(true);
+      if (action.type === 'USE_EFFECT_CARD') {
+        const idx = handIdx ?? gameState[by].hand.indexOf(action.card);
+        const source = document.querySelector(`[data-fx="${by}-hand"]`)?.children[idx] ?? null;
+        setCastingIdx(idx);
+        await fx.castCard(action.card, by, source, foe.lastPlayedEffect);
+      } else {
+        await fx.attack(by, gameState[by], foe);
+      }
+      if (!isCurrent()) return;
     }
-    prevOppAttacked.current = opponent.attackedThisTurn;
-  }, [player.attackedThisTurn, opponent.attackedThisTurn]);
+    positions.current = fx.uniPositions();
+    lastAction.current = action;
+    setCastingIdx(null);
+    setBusy(false);
+    dispatch(action);
+  }, [gameState, dispatch]);
+
+  /* ── React to what the rules decided ── */
+  useEffect(() => {
+    const before = prevState.current;
+    prevState.current = gameState;
+    if (before === gameState || gameState.log.length < before.log.length) return;
+    const action = lastAction.current;
+    const news = gameState.log.slice(before.log.length);
+    const said = (text: string) => news.some(entry => entry.action.includes(text));
+
+    (['player1', 'player2'] as const).forEach(id => {
+      const old = before[id];
+      const now = gameState[id];
+      if (now.life < old.life) fx.hitPlayer(id, old.life - now.life);
+      if (now.life > old.life) fx.healPlayer(id);
+      if (now.hand.length > old.hand.length) playSound('draw');
+      now.unis.filter(u => !old.unis.some(o => o.id === u.id)).forEach((u, i) => fx.landUni(u.id, i));
+      // Unis lost in battle have already been shattered by the attack animation
+      if (action?.type !== 'ATTACK_ALL') {
+        old.unis.filter(o => !now.unis.some(u => u.id === o.id))
+          .forEach((o, i) => fx.removeUni(id, positions.current.get(o.id), said('デッキに戻した'), i));
+      }
+    });
+
+    const turnPlayer = before.currentPlayer;
+    const defender = turnPlayer === 'player1' ? 'player2' : 'player1';
+    if (said('Block発動')) fx.blockHit(defender, 'BLOCK!', 'panel');
+    if (said('Guard発動')) fx.blockHit(defender, 'GUARD!', 'field');
+    news.filter(entry => entry.action.includes('Undead発動')).forEach(entry => fx.reviveFx(entry.player));
+    if (said('失敗')) {
+      playSound('fail');
+      fx.callout(turnPlayer, 'MISS', '#6b6b6b');
+    }
+    if (gameState.currentPlayer !== before.currentPlayer) fx.turnBanner(gameState.currentPlayer === 'player1');
+  }, [gameState]);
+
+  /* ── The result waits until the last blow has been seen ── */
+  useEffect(() => {
+    if (gameState.status === 'playing') return;
+    const t = setTimeout(() => {
+      setShowResult(true);
+      fx.finishFx(gameState.status === 'player1-win');
+    }, 1100);
+    return () => clearTimeout(t);
+  }, [gameState.status]);
 
   /* ── AI: one action per state change. Cleanup cancels a pending action when
         the game is reset or the page is left. ── */
   useEffect(() => {
+    if (busy) return;
     const action = getNextAIAction(gameState);
     if (!action) return;
-    const t = setTimeout(() => {
-      if (action.type === 'USE_EFFECT_CARD') setEffectPopupCard(action.card);
-      dispatch(action);
-    }, getAIDelayMs());
+    const t = setTimeout(() => perform(action), getAIDelayMs());
     return () => clearTimeout(t);
-  }, [gameState, dispatch]);
+  }, [gameState, busy, perform]);
 
   /* ── Trophies: checked once when the player wins ── */
   useEffect(() => {
@@ -412,47 +507,50 @@ export default function Game() {
       if (e.key !== 'Escape') return;
       setSelectedIdx(null);
       setDetailCard(null);
-      setEffectPopupCard(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   /* ── handlers ── */
-  const canPlay = isPlayerTurn && gameState.status === 'playing';
+  const canPlay = isPlayerTurn && gameState.status === 'playing' && !busy;
 
   const handleCardClick = (idx: number) => {
+    if (busy) return;
+    playSound('tap');
     // Cards can still be read while the AI is playing
     if (canPlay) setSelectedIdx(idx);
     else setDetailCard(player.hand[idx]);
   };
 
   const handleUseCard = () => {
-    if (!selectedCard || !isPlayerTurn) return;
-    setEffectPopupCard(selectedCard);
-    dispatch({ type: 'USE_EFFECT_CARD', playerId: 'player1', card: selectedCard });
+    if (!selectedCard || !canPlay) return;
+    perform({ type: 'USE_EFFECT_CARD', playerId: 'player1', card: selectedCard }, selectedIdx!);
     setSelectedIdx(null);
   };
 
   const handleSummonCard = () => {
-    if (!selectedCard || !isPlayerTurn) return;
-    dispatch({ type: 'SUMMON_UNI', playerId: 'player1', card: selectedCard });
+    if (!selectedCard || !canPlay) return;
+    perform({ type: 'SUMMON_UNI', playerId: 'player1', card: selectedCard });
     setSelectedIdx(null);
   };
 
   const handleAttackAll = () => {
-    if (canAttack(gameState, 'player1')) dispatch({ type: 'ATTACK_ALL', playerId: 'player1' });
+    if (canPlay && canAttack(gameState, 'player1')) perform({ type: 'ATTACK_ALL', playerId: 'player1' });
   };
 
   const handleEndTurn = () => {
-    if (canPlay) dispatch({ type: 'END_TURN' });
+    if (canPlay) perform({ type: 'END_TURN' });
   };
 
   const handleReset = () => {
+    fx.clearFx();
+    setBusy(false);
+    setCastingIdx(null);
+    setShowResult(false);
     dispatch({ type: 'RESET_GAME' });
     setSelectedIdx(null);
     setDetailCard(null);
-    setEffectPopupCard(null);
     setEarnedTrophies([]);
     setViewingBoard(false);
     // Don't show the LP reset as damage / healing
@@ -467,7 +565,7 @@ export default function Game() {
   const playerCanSummonCard = canSummonCard(gameState, 'player1');
 
   const handleResolveSelection = (selected: CardLetter[]) => {
-    dispatch({ type: 'RESOLVE_SELECTION', selectedCards: selected });
+    perform({ type: 'RESOLVE_SELECTION', selectedCards: selected });
   };
 
   const MAX_FIELD = 5;
@@ -485,24 +583,27 @@ export default function Game() {
             {gameState.status !== 'playing' ? '決着' : isPlayerTurn ? 'あなたのターン' : 'AI思考中…'}
           </span>
         </div>
-        <button onClick={handleReset} className="top-btn">リセット</button>
+        <div className="top-info">
+          <SoundButton />
+          <button onClick={handleReset} className="top-btn">リセット</button>
+        </div>
       </header>
 
       {/* ── Board ── */}
       <main className="board">
 
         {/* ── Opponent Hand (face‑down) ── */}
-        <div className="hand-row hand-row--opp">
+        <div className="hand-row hand-row--opp" data-fx="player2-hand">
           {opponent.hand.map((_: CardLetter, i: number) => (
-            <CardBack key={`ohand-${i}`} />
+            <CardBack key={`ohand-${i}`} away={!isPlayerTurn && castingIdx === i} />
           ))}
         </div>
 
         {/* ── Opponent stats ── */}
-        <div className={`stats-row ${isPlayerTurn ? '' : 'stats-row--active'}`}>
+        <div data-fx="player2-panel" className={`stats-row ${isPlayerTurn ? '' : 'stats-row--active'}`}>
           <div className="stat-block">
             <span className="stat-label">AI</span>
-            <span className="stat-lp">{opponent.life}</span>
+            <LifeNumber className="stat-lp" value={opponent.life} />
             <div className="lp-bar"><div className={`lp-fill lp-fill--opp ${opponent.life <= 3000 ? 'lp-fill--low' : ''}`} style={{ width: `${(opponent.life / GAME_CONSTANTS.INITIAL_LIFE) * 100}%` }} /></div>
             {oppFloatingTexts.map(t => (
               <FloatingText key={t.id} value={t.value} type={t.type} />
@@ -524,14 +625,14 @@ export default function Game() {
         {/* ── Opponent field ── */}
         <div className="field-row">
           <div className="field-side-box">
-            <div className="deck-icon">山</div>
+            <div className="deck-icon" data-fx="player2-deck">山</div>
             <div className="deck-count">{opponent.deck.length}</div>
           </div>
-          <div className="field-cards">
+          <div className="field-cards" data-fx="player2-field">
             {Array.from({ length: MAX_FIELD }).map((_, idx) => (
-              <div key={`of-${idx}`}>
+              <div key={opponent.unis[idx]?.id ?? `of-${idx}`}>
                 {idx < opponent.unis.length ? (
-                  <FieldCard attack={opponent.unis[idx].attack} isOpponent={true} isAttacking={oppAttacking} />
+                  <FieldCard id={opponent.unis[idx].id} attack={opponent.unis[idx].attack} isOpponent={true} order={opponent.unis[idx].id.startsWith('common-') ? idx : 0} />
                 ) : (
                   <EmptySlot />
                 )}
@@ -539,7 +640,7 @@ export default function Game() {
             ))}
           </div>
           <div className="field-side-box">
-            <div className="grave-icon">墓</div>
+            <div className="grave-icon" data-fx="player2-grave">墓</div>
             <div className="grave-count">{opponent.graveyard.length}</div>
           </div>
         </div>
@@ -563,14 +664,14 @@ export default function Game() {
         {/* ── Player field ── */}
         <div className="field-row">
           <div className="field-side-box">
-            <div className="deck-icon">山</div>
+            <div className="deck-icon" data-fx="player1-deck">山</div>
             <div className="deck-count">{player.deck.length}</div>
           </div>
-          <div className="field-cards">
+          <div className="field-cards" data-fx="player1-field">
             {Array.from({ length: MAX_FIELD }).map((_, idx) => (
-              <div key={`pf-${idx}`}>
+              <div key={player.unis[idx]?.id ?? `pf-${idx}`}>
                 {idx < player.unis.length ? (
-                  <FieldCard attack={player.unis[idx].attack} isOpponent={false} isAttacking={playerAttacking} />
+                  <FieldCard id={player.unis[idx].id} attack={player.unis[idx].attack} isOpponent={false} order={player.unis[idx].id.startsWith('common-') ? idx : 0} />
                 ) : (
                   <EmptySlot />
                 )}
@@ -578,16 +679,16 @@ export default function Game() {
             ))}
           </div>
           <div className="field-side-box">
-            <div className="grave-icon">墓</div>
+            <div className="grave-icon" data-fx="player1-grave">墓</div>
             <div className="grave-count">{player.graveyard.length}</div>
           </div>
         </div>
 
         {/* ── Player stats ── */}
-        <div className={`stats-row ${isPlayerTurn ? 'stats-row--active' : ''}`}>
+        <div data-fx="player1-panel" className={`stats-row ${isPlayerTurn ? 'stats-row--active' : ''}`}>
           <div className="stat-block">
             <span className="stat-label">YOU</span>
-            <span className="stat-lp stat-lp--you">{player.life}</span>
+            <LifeNumber className="stat-lp stat-lp--you" value={player.life} />
             <div className="lp-bar"><div className={`lp-fill lp-fill--you ${player.life <= 3000 ? 'lp-fill--low' : ''}`} style={{ width: `${(player.life / GAME_CONSTANTS.INITIAL_LIFE) * 100}%` }} /></div>
             {playerFloatingTexts.map(t => (
               <FloatingText key={t.id} value={t.value} type={t.type} />
@@ -630,7 +731,7 @@ export default function Game() {
         {player.unis.length > 0 && (
           <button
             onClick={handleAttackAll}
-            disabled={!canAttack(gameState, 'player1')}
+            disabled={!canPlay || !canAttack(gameState, 'player1')}
             className="game-btn game-btn--attack"
           >
             攻撃 ({player.unis.reduce((sum, u) => sum + u.attack, 0)})
@@ -646,7 +747,7 @@ export default function Game() {
       </div>
 
       {/* ── Player Hand ── */}
-      <div className="hand-row hand-row--player">
+      <div className="hand-row hand-row--player" data-fx="player1-hand">
         {player.hand.map((card: CardLetter, idx: number) => (
           <HandCard
             key={`${card}-${idx}`}
@@ -655,6 +756,7 @@ export default function Game() {
             onClick={() => handleCardClick(idx)}
             onRightClick={() => setDetailCard(card)}
             dimmed={!canPlay || !player.canPlayCards}
+            away={isPlayerTurn && castingIdx === idx}
           />
         ))}
       </div>
@@ -663,8 +765,8 @@ export default function Game() {
       {/* ── Game Log ── */}
       <GameLogPanel logs={gameState.log} show={showLog} onToggle={() => setShowLog(!showLog)} />
 
-      {/* ── Effect popup ── */}
-      <EffectPopup card={effectPopupCard} onDone={() => setEffectPopupCard(null)} />
+      {/* ── Battle effects ── */}
+      <div ref={fxLayer} className="fx-layer" aria-hidden="true"><canvas /></div>
 
       {/* ── Action menu ── */}
       {selectedCard && canPlay && (
@@ -691,7 +793,7 @@ export default function Game() {
       {detailCard && <CardDetailModal letter={detailCard} onClose={() => setDetailCard(null)} />}
 
       {/* ── Game Over ── */}
-      {gameState.status !== 'playing' && !viewingBoard && (
+      {gameState.status !== 'playing' && showResult && !viewingBoard && (
         <div className="modal-overlay">
           <div className="gameover-modal relative">
             <div className={`gameover-header ${gameState.status === 'player1-win' ? 'gameover--win' : 'gameover--lose'}`}>

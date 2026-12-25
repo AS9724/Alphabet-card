@@ -203,13 +203,15 @@
   padding: 0.5rem 0.75rem;
   background: var(--ink);
   color: #fff;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 600;
   flex-shrink: 0;
 }
 
 .top-btn {
-  padding: 0.4rem 0.8rem;
+  min-height: 36px;
+  padding: 0.4rem 0.6rem;
+  white-space: nowrap;
   background: #333;
   color: #e5e5e5;
   border-radius: 6px;
@@ -224,7 +226,8 @@
 .top-info {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.35rem;
+  white-space: nowrap;
 }
 
 .top-sep {
@@ -383,8 +386,9 @@
   align-items: center;
   padding: 4px 0;
   font-weight: 800;
+  position: relative;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.14);
-  animation: card-appear 0.3s ease-out;
+  animation: uni-drop 0.36s cubic-bezier(0.5, 0, 0.8, 0.6) backwards;
 }
 
 .field-card--opp {
@@ -556,19 +560,25 @@
   }
 }
 
-/* ── Attack motion: each side lunges toward the other ── */
-.uni-attacking {
-  --lunge: -28px;
-  animation: lunge 0.6s ease-in-out;
-}
+/* ── A summoned Uni drops onto its slot and squashes ── */
+@keyframes uni-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-70px) scale(1.35) rotate(-10deg);
+  }
 
-.field-card--opp.uni-attacking {
-  --lunge: 28px;
-}
+  50% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: ease-out;
+  }
 
-@keyframes lunge {
-  40% {
-    transform: translateY(var(--lunge)) scale(1.06);
+  68% {
+    transform: translateY(5%) scale(1.14, 0.86);
+  }
+
+  100% {
+    transform: none;
   }
 }
 
@@ -1236,48 +1246,198 @@
   background: #eee;
 }
 
-/* ── Effect popup ── */
-.effect-popup-overlay {
+/* ── Battle effects layer (lib/fx.ts) ── */
+.hand-card--away {
+  visibility: hidden;
+}
+
+.fx-layer {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
   z-index: 60;
-  animation: fade-in 0.2s ease;
+  overflow: hidden;
+  pointer-events: none;
 }
 
-.effect-popup {
-  background: #fff;
-  border: 3px solid #111;
+.fx-layer canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+}
+
+.fx-dim,
+.fx-flash {
+  position: absolute;
+  inset: 0;
+}
+
+.fx-dim {
+  background: rgba(20, 20, 20, 0.82);
+}
+
+.fx-flash {
+  z-index: 2;
+}
+
+.fx-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 150px;
+  height: 210px;
+  perspective: 700px;
+  z-index: 1;
+}
+
+.fx-card-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.fx-card-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 4px solid var(--fx);
   border-radius: 16px;
-  padding: 2rem 2.5rem;
-  text-align: center;
-  max-width: 340px;
-  animation: popup-appear 0.35s ease;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
-}
-
-.effect-popup-letter {
-  font-size: 4.5rem;
+  background: #fff;
+  color: var(--ink);
+  font-size: 7rem;
   font-weight: 900;
-  color: #111;
   line-height: 1;
-  margin-bottom: 0.5rem;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  backface-visibility: hidden;
 }
 
-.effect-popup-name {
-  font-size: 1.4rem;
-  font-weight: 800;
-  color: #222;
-  margin-bottom: 0.5rem;
+.fx-card-face--back {
+  background: linear-gradient(135deg, #1a1a1a, #333 50%, #1a1a1a);
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 3rem;
+  transform: rotateY(180deg);
 }
 
-.effect-popup-desc {
-  font-size: 0.85rem;
-  color: #666;
-  line-height: 1.5;
+.fx-caption {
+  position: absolute;
+  left: 50%;
+  top: calc(42% + 122px);
+  width: min(88vw, 360px);
+  transform: translateX(-50%);
+  text-align: center;
+  color: #fff;
+}
+
+.fx-caption-who {
+  font-size: 0.8rem;
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+.fx-caption-name {
+  font-size: 1.7rem;
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+.fx-caption-desc {
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+/* Uni battle cut-in */
+.fx-cutin {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(42% - 105px);
+  height: 210px;
+  overflow: hidden;
+  background: var(--ink);
+  border-block: 6px solid #dc2626;
+}
+
+.fx-cutin-side {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 132px;
+  margin: -66px 0 0 -66px;
+}
+
+.fx-cutin-side img {
+  width: 100%;
+  height: 132px;
+  object-fit: contain;
+  padding: 14px;
+  background: #fff;
+  border: 5px solid #2563eb;
+  border-radius: 50%;
+}
+
+.fx-cutin-side--right img {
+  border-color: #dc2626;
+}
+
+.fx-cutin-count {
+  position: absolute;
+  bottom: -30px;
+  white-space: nowrap;
+  color: #fff;
+  font-size: 1.2rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.fx-cutin-side--left .fx-cutin-count {
+  left: 0;
+}
+
+.fx-cutin-side--right .fx-cutin-count {
+  right: 0;
+}
+
+.fx-callout {
+  position: absolute;
+  z-index: 4;
+  font-size: 2.8rem;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+  -webkit-text-stroke: 8px #fff;
+  paint-order: stroke fill;
+}
+
+.fx-ghost {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.fx-ghost img {
+  width: 88%;
+}
+
+.fx-turn {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 42%;
+  padding: 0.7rem;
+  background: var(--ink);
+  color: #fff;
+  font-size: 1.5rem;
+  font-weight: 900;
+  text-align: center;
+}
+
+.fx-turn--ai {
+  background: #6b6b6b;
 }
 
 /* ── Game Over modal ── */

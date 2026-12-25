@@ -183,5 +183,6 @@ function getSelectionAction(state: GameState, aiId: PlayerId): GameAction | null
  * Delay AI decision by a random time to make it feel more natural
  */
 export function getAIDelayMs(): number {
-  return 2000 + Math.random() * 1500;
+  // The card and attack animations add their own time on top
+  return 1000 + Math.random() * 700;
 }
