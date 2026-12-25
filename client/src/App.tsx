@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
@@ -9,6 +10,9 @@ import { GameProvider } from "./contexts/GameContext";
 import Home from "./pages/Home";
 import Game from "./pages/Game";
 
+// Loaded only when someone plays online: it brings the Firebase library along
+const Online = lazy(() => import("./pages/Online"));
+
 // A relative base (vite build --base=./) means the game sits in a subfolder of a
 // static site, where /game has no page of its own: route on the hash there.
 const locationHook = import.meta.env.BASE_URL.startsWith(".")
@@ -19,7 +23,14 @@ function Router() {
   // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
-      <Route path="/game" component={Game} />
+      <Route path="/game">
+        <Game />
+      </Route>
+      <Route path="/online/:word?">
+        <Suspense fallback={null}>
+          <Online />
+        </Suspense>
+      </Route>
       <Route path="/" component={Home} />
       <Route path="/404" component={NotFound} />
       {/* Final fallback route */}

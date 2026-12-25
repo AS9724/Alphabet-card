@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
 import { useGame } from '@/contexts/GameContext';
 import { CARD_DEFINITIONS, CardLetter, GAME_CONSTANTS, GameState } from '@/lib/gameTypes';
 import { canAttack, canUseEffect, canSummonCard } from '@/lib/gameEngine';
 import { getNextAIAction, getAIDelayMs } from '@/lib/ai';
 import type { GameAction } from '@/lib/gameEngine';
+import type { MatchInfo, OnlineMatch, RemoteMove } from '@/lib/online/match';
 import * as fx from '@/lib/fx';
 import { isMuted, playSound, setMuted, unlockSound } from '@/lib/sound';
 import { checkAchievements, Trophy } from '@/lib/trophyStore';
@@ -309,10 +310,49 @@ function GameLogPanel({ logs, show, onToggle }: {
   );
 }
 
+const OFFLINE_INFO: MatchInfo = { connected: true, foeOnline: true, foeLeft: false, foeWantsRematch: false, rejected: false };
+const NO_SUBSCRIPTION = () => () => {};
+
+/* ─────────────────────────────────────────────
+   Online: connection problems, and a way out when the other player is gone
+───────────────────────────────────────────── */
+function MatchNotice({ info, foeTurn, moveCount, onClaim }: {
+  info: MatchInfo;
+  foeTurn: boolean;
+  moveCount: number;
+  onClaim: () => void;
+}) {
+  const [canClaim, setCanClaim] = useState(false);
+  const away = !info.foeOnline;
+  const watching = info.connected && (away || foeTurn);
+
+  useEffect(() => {
+    setCanClaim(false);
+    if (!watching) return;
+    const t = setTimeout(() => setCanClaim(true), away ? 45_000 : 120_000);
+    return () => clearTimeout(t);
+  }, [watching, away, moveCount]);
+
+  const text = info.rejected
+    ? '通信がずれて続けられなくなりました。左上の「戻る」からやり直してください。'
+    : !info.connected
+      ? '通信が切れました。つなぎ直しています…'
+      : away
+        ? '相手の通信が切れています。戻るのを待っています…'
+        : canClaim ? '相手がしばらく動いていません。' : '';
+  if (!text) return null;
+  return (
+    <div className="match-notice" role="status">
+      <span>{text}</span>
+      {canClaim && !info.rejected && <button onClick={onClaim}>待たずに勝ちにする</button>}
+    </div>
+  );
+}
+
 /* ═════════════════════════════════════════════
    MAIN GAME COMPONENT
 ═════════════════════════════════════════════ */
-export default function Game() {
+export default function Game({ match, onExit }: { match?: OnlineMatch; onExit?: () => void }) {
   const { state: gameState, dispatch } = useGame();
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [detailCard, setDetailCard] = useState<string | null>(null);
@@ -324,6 +364,12 @@ export default function Game() {
   const [castingIdx, setCastingIdx] = useState<number | null>(null);
   const [showResult, setShowResult] = useState(false);
   const [, setLocation] = useLocation();
+
+  // Online: moves of the other player, waiting for their turn to be shown
+  const [inbox, setInbox] = useState<RemoteMove[]>([]);
+  const [askedRematch, setAskedRematch] = useState(false);
+  const info = useSyncExternalStore(match?.subscribeInfo ?? NO_SUBSCRIPTION, match?.getInfo ?? (() => OFFLINE_INFO));
+  const foeName = match ? '相手' : 'AI';
 
   const [playerFloatingTexts, setPlayerFloatingTexts] = useState<FloatingTextEffect[]>([]);
   const [oppFloatingTexts, setOppFloatingTexts] = useState<FloatingTextEffect[]>([]);
@@ -363,12 +409,13 @@ export default function Game() {
     const events = ['pointerdown', 'click', 'keydown'];
     events.forEach(type => window.addEventListener(type, unlockSound));
     unlockSound();
+    fx.setFoeName(foeName);
     const unmount = fx.mountFx(fxLayer.current!);
     return () => {
       events.forEach(type => window.removeEventListener(type, unlockSound));
       unmount();
     };
-  }, []);
+  }, [foeName]);
 
   /* ── A tap skips the animation that is playing ── */
   useEffect(() => {
@@ -378,7 +425,7 @@ export default function Game() {
   }, [busy]);
 
   /* ── Every action goes through here: animate it, then let the rules apply it ── */
-  const perform = useCallback(async (action: GameAction, handIdx?: number) => {
+  const perform = useCallback(async (action: GameAction, handIdx?: number, remote?: RemoteMove) => {
     const isCurrent = fx.beginFx();
     if (action.type === 'USE_EFFECT_CARD' || action.type === 'ATTACK_ALL') {
       const by = action.playerId;
@@ -398,8 +445,42 @@ export default function Game() {
     lastAction.current = action;
     setCastingIdx(null);
     setBusy(false);
-    dispatch(action);
+    if (remote) {
+      dispatch({ type: 'SHOW_STATE', state: { ...remote.state, log: [...gameState.log, ...remote.news] } });
+    } else if (match) {
+      dispatch({ type: 'SHOW_STATE', state: match.play(action, gameState) });
+    } else {
+      dispatch(action);
+    }
+  }, [gameState, dispatch, match]);
+
+  /* ── Online: show the other player's moves one after the other ── */
+  useEffect(() => match?.receiveWith(move => setInbox(moves => [...moves, move])), [match]);
+
+  useEffect(() => {
+    if (busy || inbox.length === 0) return;
+    const [move] = inbox;
+    setInbox(moves => moves.slice(1));
+    if (move.action) void perform(move.action, undefined, move);
+    else dispatch({ type: 'SHOW_STATE', state: { ...move.state, log: [...gameState.log, ...move.news] } });
+  }, [inbox, busy, perform, dispatch, gameState.log]);
+
+  /* ── Online: the other player gave up or left ── */
+  const winByDefault = useCallback((reason: string) => {
+    dispatch({
+      type: 'SHOW_STATE',
+      state: {
+        ...gameState,
+        status: 'player1-win',
+        selectionState: null,
+        log: [...gameState.log, { turn: gameState.turn, player: 'player2', action: reason, timestamp: Date.now() }],
+      },
+    });
   }, [gameState, dispatch]);
+
+  useEffect(() => {
+    if (info.foeLeft && !busy && inbox.length === 0 && gameState.status === 'playing') winByDefault('相手が退出しました');
+  }, [info.foeLeft, busy, inbox.length, gameState.status, winByDefault]);
 
   /* ── React to what the rules decided ── */
   useEffect(() => {
@@ -449,12 +530,12 @@ export default function Game() {
   /* ── AI: one action per state change. Cleanup cancels a pending action when
         the game is reset or the page is left. ── */
   useEffect(() => {
-    if (busy) return;
+    if (busy || match) return;
     const action = getNextAIAction(gameState);
     if (!action) return;
     const t = setTimeout(() => perform(action), getAIDelayMs());
     return () => clearTimeout(t);
-  }, [gameState, busy, perform]);
+  }, [gameState, busy, perform, match]);
 
   /* ── Trophies: checked once when the player wins ── */
   useEffect(() => {
@@ -476,7 +557,7 @@ export default function Game() {
   }, []);
 
   /* ── handlers ── */
-  const canPlay = isPlayerTurn && gameState.status === 'playing' && !busy;
+  const canPlay = isPlayerTurn && gameState.status === 'playing' && !busy && inbox.length === 0 && !info.rejected;
 
   const handleCardClick = (idx: number) => {
     if (busy) return;
@@ -504,6 +585,16 @@ export default function Game() {
 
   const handleEndTurn = () => {
     if (canPlay) perform({ type: 'END_TURN' });
+  };
+
+  /** Online, going back or giving up ends the match for both players */
+  const handleLeave = () => {
+    if (!match) {
+      setLocation('/');
+      return;
+    }
+    if (gameState.status === 'playing' && !info.rejected && !window.confirm('対戦をやめますか？ あなたの負けになります。')) return;
+    onExit?.();
   };
 
   const handleReset = () => {
@@ -548,19 +639,31 @@ export default function Game() {
 
       {/* ── Top bar ── */}
       <header className="top-bar">
-        <button onClick={() => setLocation('/')} className="top-btn">← 戻る</button>
+        <button onClick={handleLeave} className="top-btn">← 戻る</button>
         <div className="top-info">
           <span>ターン {gameState.turn}</span>
           <span className="top-sep">|</span>
           <span className={isPlayerTurn ? 'you-indicator' : 'opp-indicator'}>
-            {gameState.status !== 'playing' ? '決着' : isPlayerTurn ? 'あなたのターン' : 'AI思考中…'}
+            {gameState.status !== 'playing' ? '決着' : isPlayerTurn ? 'あなたのターン' : match ? '相手のターン' : 'AI思考中…'}
           </span>
         </div>
         <div className="top-info">
           <SoundButton />
-          <button onClick={handleReset} className="top-btn">リセット</button>
+          <button onClick={match ? handleLeave : handleReset} className="top-btn">{match ? '降参' : 'リセット'}</button>
         </div>
       </header>
+
+      {match && gameState.status === 'playing' && (
+        <MatchNotice
+          info={info}
+          foeTurn={!isPlayerTurn}
+          moveCount={gameState.log.length}
+          onClaim={() => {
+            match.leave();
+            winByDefault('相手が戻らなかったため、あなたの勝ちです');
+          }}
+        />
+      )}
 
       {/* ── Board ── */}
       <main className="board">
@@ -575,7 +678,7 @@ export default function Game() {
         {/* ── Opponent stats ── */}
         <div data-fx="player2-panel" className={`stats-row ${isPlayerTurn ? '' : 'stats-row--active'}`}>
           <div className="stat-block">
-            <span className="stat-label">AI</span>
+            <span className="stat-label">{foeName}</span>
             <LifeNumber className="stat-lp" value={opponent.life} />
             <div className="lp-bar"><div className={`lp-fill lp-fill--opp ${opponent.life <= 3000 ? 'lp-fill--low' : ''}`} style={{ width: `${(opponent.life / GAME_CONSTANTS.INITIAL_LIFE) * 100}%` }} /></div>
             {oppFloatingTexts.map(t => (
@@ -781,7 +884,7 @@ export default function Game() {
             <div className="gameover-body">
               <div className="gameover-stat"><span>ターン</span><span>{gameState.turn}</span></div>
               <div className="gameover-stat"><span>あなた</span><span>{player.life} LP</span></div>
-              <div className="gameover-stat"><span>AI</span><span>{opponent.life} LP</span></div>
+              <div className="gameover-stat"><span>{foeName}</span><span>{opponent.life} LP</span></div>
 
               {earnedTrophies.length > 0 && (
                 <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
@@ -798,8 +901,23 @@ export default function Game() {
                 </div>
               )}
 
-              <button onClick={handleReset} className="gameover-btn gameover-btn--play">もう一度</button>
-              <button onClick={() => { handleReset(); setLocation('/'); }} className="gameover-btn gameover-btn--home">ホーム</button>
+              {match ? (
+                <>
+                  <button
+                    onClick={() => { match.rematch(); setAskedRematch(true); }}
+                    disabled={info.foeLeft || askedRematch || !info.connected}
+                    className="gameover-btn gameover-btn--play"
+                  >
+                    {info.foeLeft ? '相手は退出しました' : askedRematch ? '相手の返事を待っています…' : info.foeWantsRematch ? '再戦を受ける' : 'もう一度対戦'}
+                  </button>
+                  <button onClick={onExit} className="gameover-btn gameover-btn--home">対戦を終える</button>
+                </>
+              ) : (
+                <>
+                  <button onClick={handleReset} className="gameover-btn gameover-btn--play">もう一度</button>
+                  <button onClick={() => { handleReset(); setLocation('/'); }} className="gameover-btn gameover-btn--home">ホーム</button>
+                </>
+              )}
               <button onClick={() => { setViewingBoard(true); setShowLog(true); }} className="gameover-btn bg-gray-200 text-black hover:bg-gray-300 mt-2">
                 盤面・ログを見る
               </button>

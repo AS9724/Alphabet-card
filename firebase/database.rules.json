@@ -1,0 +1,51 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "queue": {
+      ".read": "auth != null",
+      ".write": "auth != null && (!newData.exists() || (newData.child('uid').val() === auth.uid && (!data.exists() || data.child('uid').val() === auth.uid || data.child('at').val() < now - 20000)))",
+      ".validate": "newData.hasChildren(['uid', 'room', 'at'])",
+      "uid": { ".validate": "newData.isString()" },
+      "room": { ".validate": "newData.isString() && newData.val().length < 60" },
+      "at": { ".validate": "newData.val() === now" },
+      "$other": { ".validate": false }
+    },
+    "rooms": {
+      "$key": {
+        ".read": "auth != null",
+        ".write": "auth != null && (newData.exists() ? ((!data.exists() || data.child('created').val() < now - 10800000 || (data.child('guest').exists() && !data.child('online').exists() && data.child('created').val() < now - 60000)) && newData.child('host').val() === auth.uid && newData.child('created').val() === now && !newData.child('guest').exists() && !newData.child('move').exists()) : (data.child('host').val() === auth.uid || data.child('guest').val() === auth.uid))",
+        ".validate": "$key.length < 260 && newData.hasChildren(['host', 'created'])",
+        "host": { ".validate": "newData.isString()" },
+        "created": { ".validate": "newData.isNumber()" },
+        "guest": {
+          ".write": "auth != null && !data.exists() && newData.val() === auth.uid && data.parent().child('host').exists() && data.parent().child('host').val() !== auth.uid",
+          ".validate": "newData.isString()"
+        },
+        "move": {
+          ".write": "auth != null && (data.parent().child('host').val() === auth.uid || data.parent().child('guest').val() === auth.uid) && (data.exists() ? (newData.child('seq').val() === data.child('seq').val() + 1 && (data.child('turn').val() === auth.uid || (data.child('turn').val() === '' && data.parent().child('host').val() === auth.uid))) : (newData.child('seq').val() === 0 && data.parent().child('host').val() === auth.uid && data.parent().child('guest').exists()))",
+          ".validate": "newData.hasChildren(['seq', 'by', 'first', 'turn', 'data'])",
+          "seq": { ".validate": "newData.isNumber()" },
+          "by": { ".validate": "newData.val() === auth.uid" },
+          "first": { ".validate": "newData.isString()" },
+          "turn": { ".validate": "newData.isString()" },
+          "data": { ".validate": "newData.isString() && newData.val().length < 30000" },
+          "$other": { ".validate": false }
+        },
+        "online": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (data.parent().parent().child('host').val() === $uid || data.parent().parent().child('guest').val() === $uid)",
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "again": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (data.parent().parent().child('host').val() === $uid || data.parent().parent().child('guest').val() === $uid)",
+            ".validate": "newData.isNumber()"
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

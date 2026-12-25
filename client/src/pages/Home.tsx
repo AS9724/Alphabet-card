@@ -2,6 +2,7 @@ import React from 'react';
 import { useLocation } from 'wouter';
 import { CARD_DEFINITIONS, GAME_CONSTANTS } from '@/lib/gameTypes';
 import { getTrophies } from '@/lib/trophyStore';
+import { onlineAvailable } from '@/lib/online/config';
 
 /**
  * Home Page
@@ -48,6 +49,14 @@ export default function Home() {
         >
           GAME START
         </button>
+        {onlineAvailable && (
+          <button
+            onClick={() => setLocation('/online')}
+            className="game-btn game-btn--online ml-3 px-6 py-3 text-lg"
+          >
+            ネット対戦
+          </button>
+        )}
       </header>
 
       <main className="max-w-4xl mx-auto px-6 py-12">

@@ -6,6 +6,12 @@
 import { CARD_DEFINITIONS, CardLetter, PlayerState } from './gameTypes';
 import { playSound, SoundName } from './sound';
 
+/** What to call the other player: AI, or 相手 online */
+let foeName = 'AI';
+export function setFoeName(name: string): void {
+  foeName = name;
+}
+
 export type PlayerId = 'player1' | 'player2';
 type Zone = 'panel' | 'field' | 'hand' | 'deck' | 'grave';
 interface Point { x: number; y: number }
@@ -266,7 +272,7 @@ export async function castCard(card: CardLetter, by: PlayerId, source: Element |
   const dim = add('fx-dim');
   dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, fill: 'both' });
   const caption = add('fx-caption');
-  add('fx-caption-who', by === 'player1' ? 'あなたのカード' : 'AIのカード', caption);
+  add('fx-caption-who', by === 'player1' ? 'あなたのカード' : `${foeName}のカード`, caption);
   add('fx-caption-name', def.name, caption);
   add('fx-caption-desc', def.description, caption);
   caption.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: still ? 1 : 380, fill: 'both' });
@@ -340,7 +346,7 @@ async function cutIn(yours: number, ais: number): Promise<void> {
   const cutin = add('fx-cutin');
   cutin.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 140, easing: 'ease-out', fill: 'both' });
   const left = bigUnis(`あなた ${yours}体`, 'left', cutin);
-  const right = bigUnis(`AI ${ais}体`, 'right', cutin);
+  const right = bigUnis(`${foeName} ${ais}体`, 'right', cutin);
   playSound('dash');
 
   const charge = (el: HTMLElement, dir: 1 | -1) => {
@@ -534,7 +540,7 @@ export function removeUni(owner: PlayerId, rect: DOMRect | undefined, toDeck: bo
 
 export function turnBanner(yours: boolean): void {
   playSound(yours ? 'yourTurn' : 'aiTurn');
-  const el = add(`fx-turn ${yours ? '' : 'fx-turn--ai'}`, yours ? 'あなたのターン' : 'AIのターン');
+  const el = add(`fx-turn ${yours ? '' : 'fx-turn--ai'}`, yours ? 'あなたのターン' : `${foeName}のターン`);
   const base = 'translateY(-50%)';
   flash(el, calm()
     ? [{ opacity: 1, transform: base }, { opacity: 1, transform: base }]

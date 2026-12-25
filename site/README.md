@@ -14,3 +14,9 @@
 3. `assets/poster/<id>.webp`（640×800）と `assets/og/<id>.jpg`（1200×630）を置く
 
 セーブデータは全ゲームで同じ場所に入るので、localStorage のキーはゲームごとに変える。
+
+## Alphabet Card のネット対戦
+
+- 保存場所は Firebase（Realtime Database と匿名ログイン）。接続先は `client/src/lib/online/config.ts` の `project`。`null` の間、対戦ボタンは出ない
+- だれが何を書けるかは `firebase/database.rules.json`。変えたら Firebase の画面の「ルール」にも貼る
+- 手元で試すとき: `npx firebase-tools@14 emulators:start --only auth,database --project demo-cards` を動かし、`VITE_FIREBASE_EMULATOR=1` を付けてビルドする
