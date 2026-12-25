@@ -171,7 +171,8 @@
       ${old && !old.over ? `<div class="btns"><button class="main" data-do="resume">つづきから（${date(old.day)}）</button></div>` : ''}
       <label>党名<input id="party" maxlength="16" placeholder="例: オリゴ党" autocomplete="off"></label>
       <label>最初の支部<select id="home">${D.BLOCKS.map(b => `<optgroup label="${b.name}">${b.prefs.map(p => `<option${p === '静岡' ? ' selected' : ''}>${p}</option>`).join('')}</optgroup>`).join('')}</select></label>
-      <div class="btns"><button class="${old && !old.over ? '' : 'main'}" data-do="start">はじめる</button></div></div>`);
+      <div class="btns"><button class="${old && !old.over ? '' : 'main'}" data-do="start">はじめる</button></div>
+      <a class="home" href="../">← たまごまのトップへ戻る</a></div>`);
   }
   function showHelp() {
     sheet('help', `<div class="head"><h2>遊び方</h2></div><div>

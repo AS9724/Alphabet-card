@@ -102,6 +102,7 @@ dialog::backdrop{background:#000a}
 #sheet .cover{background:var(--me) url(img/diet_building.svg) center bottom/min(300px,70%) no-repeat;color:var(--on-me);padding-bottom:230px;text-align:center}
 #sheet .cover h2{font-size:clamp(36px,9vw,52px);line-height:1.05}
 #sheet label{display:grid;gap:4px;font-weight:700}
+#sheet .home{justify-self:center;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;color:inherit;font-weight:700;text-underline-offset:4px}
 #sheet input,#sheet label select{min-height:44px;border:2px solid var(--ink);border-radius:8px;background:var(--bg);padding:6px 12px;font-size:16px;width:100%}
 .btns{display:flex;flex-wrap:wrap;gap:10px}.btns button{flex:1 1 180px}
 .lines{display:grid;gap:0}.lines div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:5px 0}

@@ -187,8 +187,11 @@ export default function Home() {
         </div>
       </main>
 
-      <footer className="bg-zinc-100 py-8 text-center text-sm font-bold text-gray-600 border-t border-zinc-200">
-        Alphabet Card Game Engine v1.0 | Pure Strategy Battle
+      <footer className="bg-zinc-100 py-8 text-center border-t border-zinc-200">
+        {/* The site's front page is one folder up */}
+        <a href="../" className="inline-flex items-center min-h-12 px-6 rounded-lg border-2 border-black bg-white font-bold hover:bg-gray-200">
+          ← たまごまのトップへ戻る
+        </a>
       </footer>
 
       {/* ── Trophy Modal ── */}

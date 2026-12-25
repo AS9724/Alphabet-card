@@ -70,6 +70,7 @@ dialog::backdrop{background:#000a}
 #sheet .head{background:var(--me);color:var(--on-me);padding-block:16px;display:block}
 #sheet .cover{text-align:center;padding-block:28px 0}#sheet .cover h2{font-size:clamp(30px,8vw,46px)}.row3{display:flex;justify-content:center;align-items:end;gap:18px;margin-top:20px}.row3 .house{width:44px;height:44px}.row3 .house path{fill:#17150f;stroke:none}.row3 .house .win{fill:#ffc400}.row3 .house:nth-child(2){width:56px;height:56px}.row3 .house:nth-child(3){width:70px;height:70px}.row3 .house:nth-child(4){width:92px;height:92px}
 #sheet label{display:grid;gap:4px;font-weight:700}
+#sheet .home{justify-self:center;display:inline-flex;align-items:center;min-height:44px;padding:0 14px;color:inherit;font-weight:700;text-underline-offset:4px}
 #sheet input,#sheet label select{min-height:44px;border:2px solid var(--ink);border-radius:8px;background:var(--bg);padding:6px 12px;font-size:16px;width:100%}
 .btns{display:flex;flex-wrap:wrap;gap:10px}.btns button{flex:1 1 180px}
 .lines{display:grid;gap:0}.lines div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:5px 0}

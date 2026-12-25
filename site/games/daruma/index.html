@@ -25,6 +25,7 @@ svg{display:block;max-width:100%}
 .sub:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 a.sub{display:grid;place-items:center;color:inherit;text-decoration:none}
 /* 表紙 */
+.home{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;color:inherit;font-weight:900;font-size:15px;text-underline-offset:4px}
 .title{flex:1;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
 .title h1{font-size:clamp(46px,14vw,92px);color:var(--red);-webkit-text-stroke:10px var(--w);paint-order:stroke fill;filter:drop-shadow(0 5px 0 var(--ink));margin-top:8px;white-space:nowrap}
 .title .pic{flex:1;width:100%;max-width:620px;min-height:250px;position:relative}
@@ -263,7 +264,7 @@ app.innerHTML=`<section class="title"><h1>だるま大解散</h1><p class="lead"
 <g transform="translate(152 6) scale(1.06)" id="hero">${daruma({name:party()})}</g>${[[20,300,.8],[92,312,1],[536,312,1],[606,300,.8]].map(a=>mini(...a)).join('')}</svg></div>
 <form><label class="sr" for="party">党の名前</label><div class="name"><input id="party" maxlength="8" autocomplete="off" value="${esc(DB.party)}"><button type="button" class="sub" id="dice">名前ガチャ</button></div>
 <button class="big">出馬する</button><div class="row"><button type="button" class="sub" id="daily">${dd===null?'今日の選挙':'今日の記録 '+dd+'議席'}</button><button type="button" class="sub" id="how">遊び方</button><button type="button" class="sub" id="snd" aria-pressed="${!DB.mute}">${DB.mute?'音なし':'音あり'}</button></div></form>
-<p class="rec">${DB.plays?`最高 <b>${DB.best}議席</b>(${rankOf(DB.best)[2]})/出馬 ${DB.plays}回`:'過半数は233議席。まずは5議席の国政政党から'}</p></section>`;
+<p class="rec">${DB.plays?`最高 <b>${DB.best}議席</b>(${rankOf(DB.best)[2]})/出馬 ${DB.plays}回`:'過半数は233議席。まずは5議席の国政政党から'}</p><a class="home" href="../">← たまごまのトップへ戻る</a></section>`;
 const inp=$('#party'),upd=()=>{DB.party=inp.value.trim();save();$('#hero').innerHTML=daruma({name:party()});heroSize()};
 const heroSize=()=>{const s=$('#hero svg');s.setAttribute('width',300);s.setAttribute('height',290);s.style.position='static'};heroSize();
 inp.oninput=upd;$('#dice').onclick=()=>{inp.value=rname();upd();sfx.tap(5)};

@@ -190,7 +190,8 @@
       <label>党名<input id="party" maxlength="20" placeholder="例: オリゴ党" autocomplete="off"></label>
       <label>本拠地（最初の1議席と地盤）<select id="home">${D.BLOCKS.map(b => `<option value="${b.id}"${b.id === 'tokyo' ? ' selected' : ''}>${b.name}（小選挙区${b.smd}）</option>`).join('')}</select></label>
       <label>難しさ<select id="level"><option value="easy" selected>初級（はじめての人に。3億円）</option><option value="normal">中級（5,000万円）</option><option value="hard">上級（1,000万円）</option></select></label>
-      <div class="btns"><button class="${old ? '' : 'main'}" data-do="start">はじめから</button></div></div>`);
+      <div class="btns"><button class="${old ? '' : 'main'}" data-do="start">はじめから</button></div>
+      <a class="home" href="../">← たまごまのトップへ戻る</a></div>`);
   }
 
   function showRules() {

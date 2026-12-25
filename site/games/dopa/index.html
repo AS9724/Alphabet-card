@@ -21,6 +21,7 @@ h1,h2{font-family:var(--d);font-weight:400;margin:0;line-height:1.1}svg{display:
 .sub{background:#fff;border:3px solid var(--ink);border-radius:14px;min-height:46px;padding:4px 8px;font-weight:900;font-size:15px;white-space:nowrap;display:grid;place-items:center;text-decoration:none;color:inherit}
 .row{display:flex;gap:8px}.row>*{flex:1}
 /* 表紙 */
+.home{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;color:inherit;font-weight:900;font-size:15px;text-underline-offset:4px}
 .title{flex:1;display:flex;flex-direction:column;gap:11px;align-items:center;min-height:0}
 .title h1{font-size:clamp(66px,20vw,118px);color:var(--yel);-webkit-text-stroke:12px var(--ink);paint-order:stroke fill;transform:rotate(-4deg);filter:drop-shadow(0 6px 0 var(--red));white-space:nowrap;margin-top:12px}
 .title .lead{margin:0;background:var(--ink);color:#fff;border-radius:99px;padding:3px 16px;font-weight:900}
@@ -174,7 +175,7 @@ function title(){phase='title';S=E=null;busy=true;run++;document.body.className=
 app.innerHTML=`<section class="title"><h1>ドパ選挙</h1><p class="lead">日本を赤く染めろ</p><div class="pic" id="art">${art()}</div><form>
 <div class="row"><label class="sr" for="party">党の名前</label><input id="party" maxlength="8" autocomplete="off" value="${esc(DB.party)}"><button type="button" class="sub" id="dice">名前ガチャ</button></div><button class="big">${m.wins?`第${m.wins+1}次政権をめざす!`:'総選挙へ!'}</button>
 <div class="row"><button type="button" class="sub" id="how">遊び方</button><button type="button" class="sub" id="snd">${DB.mute?'音なし':'音あり'}</button>${m.wins?'<button type="button" class="sub" id="reset">最初から</button>':''}</div></form>
-<p class="rec">${m.plays?`最高 ${m.top}議席 / 最大 ${m.chain}連鎖 / 政権 ${m.wins}回`:'赤はあなた、相手は3党。白は無党派'}</p></section>`;
+<p class="rec">${m.plays?`最高 ${m.top}議席 / 最大 ${m.chain}連鎖 / 政権 ${m.wins}回`:'赤はあなた、相手は3党。白は無党派'}</p><a class="home" href="../">← たまごまのトップへ戻る</a></section>`;
 const i=$('#party'),u=()=>{DB.party=i.value.trim();save();$('#art').innerHTML=art();sides()};i.oninput=u;$('#dice').onclick=()=>{i.value=any(NA)+any(NB);u();sfx.stop(2)};
 $('form').onsubmit=e=>{e.preventDefault();start()};$('#how').onclick=()=>$('#help').showModal();$('#snd').onclick=e=>{DB.mute=!DB.mute;save();e.target.textContent=DB.mute?'音なし':'音あり';sfx.hit(1)};
 const r=$('#reset');if(r)r.onclick=()=>{if(r.dataset.y){DB.M=null;delete DB.M;DB.M={wins:0,plays:0,top:0,votes:0,chain:0,hist:[]};save();title()}else{r.dataset.y=1;r.textContent='本当に?'}}}
