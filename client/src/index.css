@@ -227,7 +227,18 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
+  min-width: 0;
   white-space: nowrap;
+}
+
+.opp-indicator {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-btn,
+.top-info > span:first-child {
+  flex-shrink: 0;
 }
 
 .top-sep {
@@ -471,6 +482,10 @@
 }
 
 .stat-label {
+  max-width: 5.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 0.7rem;
   font-weight: 800;
   color: var(--muted-ink);
@@ -1418,16 +1433,110 @@
   line-height: 1.7;
 }
 
-.lobby-waiting img {
-  width: 150px;
-  margin: 1rem auto 0;
-  animation: uni-wait 1.6s ease-in-out infinite;
+.lobby-panel .lobby-note {
+  font-size: 0.85rem;
+  color: #57534e;
 }
 
-@keyframes uni-wait {
-  50% {
-    transform: translateY(-10px) rotate(5deg);
-  }
+.ranking {
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.ranking li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 52px;
+  padding: 0.4rem 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ranking li + li {
+  border-top: 1px solid #d9d7d2;
+}
+
+.ranking-no {
+  width: 2rem;
+  font-size: 1.2rem;
+  font-weight: 900;
+}
+
+.ranking-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ranking-name small {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: #2563eb;
+  color: #fff;
+}
+
+.ranking .ranking-mine {
+  background: #eff6ff;
+}
+
+.gameover-wins {
+  margin-top: 0.75rem;
+  text-align: center;
+  font-weight: 800;
+}
+
+.uni-toy-area {
+  position: relative;
+  height: min(300px, 40dvh);
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.uni-toy-uni {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 104px;
+  height: 104px;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.uni-toy-uni img {
+  width: 100%;
+  pointer-events: none;
+}
+
+.uni-toy-uni:focus-visible {
+  outline: 3px solid #2563eb;
+  border-radius: 50%;
+}
+
+.uni-toy-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #e7e5e0;
+  font-size: 8rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.uni-toy p {
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 700;
 }
 
 .lobby-word {

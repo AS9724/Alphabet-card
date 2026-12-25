@@ -11,6 +11,19 @@
       "at": { ".validate": "newData.val() === now" },
       "$other": { ".validate": false }
     },
+    "ranking": {
+      ".read": "auth != null && query.orderByChild === 'wins' && query.limitToLast <= 50",
+      ".indexOn": "wins",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (!data.exists() && newData.child('wins').val() === 1 && newData.child('at').val() === now) || (data.exists() && newData.child('wins').val() === data.child('wins').val() && newData.child('at').val() === data.child('at').val()) || (data.exists() && newData.child('wins').val() === data.child('wins').val() + 1 && newData.child('at').val() === now && data.child('at').val() < now - 60000))",
+        ".validate": "newData.hasChildren(['name', 'wins', 'at'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16" },
+        "wins": { ".validate": "newData.isNumber()" },
+        "at": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
     "rooms": {
       "$key": {
         ".read": "auth != null",
@@ -36,6 +49,12 @@
           "$uid": {
             ".write": "auth != null && auth.uid === $uid && (data.parent().parent().child('host').val() === $uid || data.parent().parent().child('guest').val() === $uid)",
             ".validate": "newData.isBoolean()"
+          }
+        },
+        "names": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (data.parent().parent().child('host').val() === $uid || data.parent().parent().child('guest').val() === $uid)",
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16"
           }
         },
         "again": {

@@ -12,9 +12,12 @@ import {
   onDisconnect, onValue, ref, remove, runTransaction, serverTimestamp, set, Unsubscribe,
 } from 'firebase/database';
 import type { GameLog, GameState } from '../gameTypes';
-import { gameReducer, type GameAction } from '../gameEngine';
+import type { GameAction } from '../gameEngine';
 import { firebaseConfig, useEmulator } from './config';
-import { createOnlineState, mirrorAction, mirrorLog, mirrorState } from './view';
+import { loadName, shownName } from './names';
+import {
+  createOnlineState, FRESH_INFO, Match, MatchInfo, mirrorAction, mirrorLog, mirrorState, nameFor, playShared, RemoteMove,
+} from './view';
 
 const WAITING_FRESH_MS = 20_000;
 const QUEUE_STEP_MS = 6_000;
@@ -29,21 +32,6 @@ interface WireMove {
   first: string;
   turn: string;
   data: string;
-}
-
-export interface RemoteMove {
-  /** null when moves were missed while offline: just show the new state */
-  action: GameAction | null;
-  state: GameState;
-  news: GameLog[];
-}
-
-export interface MatchInfo {
-  connected: boolean;
-  foeOnline: boolean;
-  foeLeft: boolean;
-  foeWantsRematch: boolean;
-  rejected: boolean;
 }
 
 /* ── Connection, shared by the lobby and the match ── */
@@ -110,9 +98,9 @@ function saveRoom(key: string | null): void {
 }
 
 /* ── A match in one room ── */
-export class OnlineMatch {
-  info: MatchInfo = { connected: true, foeOnline: true, foeLeft: false, foeWantsRematch: false, rejected: false };
-  /** Called with my view of the board at the start of every game (and after a reload) */
+export class OnlineMatch implements Match {
+  info: MatchInfo = FRESH_INFO;
+  foeName = '相手';
   onStart: (state: GameState) => void = () => {};
   private foe = '';
   private seq = -1;
@@ -152,6 +140,13 @@ export class OnlineMatch {
 
   begin(foe: string): void {
     this.foe = foe;
+    if (this.room.key?.startsWith('r-')) this.foeName = nameFor(foe);
+    const myName = loadName();
+    if (myName) set(this.child(`names/${this.uid}`), myName).catch(() => {});
+    this.stops.push(onValue(this.child(`names/${foe}`), name => {
+      this.foeName = shownName(name.val()) ?? this.foeName;
+      this.update({});
+    }, () => {}));
     const mine = this.child(`online/${this.uid}`);
     this.listen(ref(this.db, '.info/connected'), connected => {
       this.update({ connected });
@@ -232,18 +227,11 @@ export class OnlineMatch {
     this.start(first === this.uid ? state : mirrorState(state));
   }
 
-  /**
-   * Applies my action, sends the result and returns it as I see it. The rules always
-   * run on the shared view: they count turns by who moves first.
-   */
   play(action: GameAction, state: GameState): GameState {
-    const iAmFirst = this.first === this.uid;
-    const before = iAmFirst ? state : mirrorState(state);
-    const sent = iAmFirst ? action : mirrorAction(action);
-    const after = gameReducer(before, sent);
-    if (after === before) return state;
-    this.write(sent, after, after.log.slice(before.log.length));
-    return iAmFirst ? after : mirrorState(after);
+    const played = playShared(action, state, this.first === this.uid);
+    if (!played) return state;
+    this.write(played.action, played.shared, played.news);
+    return played.view;
   }
 
   receiveWith(receiver: (move: RemoteMove) => void): () => void {

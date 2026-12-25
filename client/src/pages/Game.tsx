@@ -4,7 +4,7 @@ import { CARD_DEFINITIONS, CardLetter, GAME_CONSTANTS, GameState } from '@/lib/g
 import { canAttack, canUseEffect, canSummonCard } from '@/lib/gameEngine';
 import { getNextAIAction, getAIDelayMs } from '@/lib/ai';
 import type { GameAction } from '@/lib/gameEngine';
-import type { MatchInfo, OnlineMatch, RemoteMove } from '@/lib/online/match';
+import { FRESH_INFO, type Match, type MatchInfo, type RemoteMove } from '@/lib/online/view';
 import * as fx from '@/lib/fx';
 import { isMuted, playSound, setMuted, unlockSound } from '@/lib/sound';
 import { checkAchievements, Trophy } from '@/lib/trophyStore';
@@ -310,7 +310,6 @@ function GameLogPanel({ logs, show, onToggle }: {
   );
 }
 
-const OFFLINE_INFO: MatchInfo = { connected: true, foeOnline: true, foeLeft: false, foeWantsRematch: false, rejected: false };
 const NO_SUBSCRIPTION = () => () => {};
 
 /* ─────────────────────────────────────────────
@@ -352,7 +351,12 @@ function MatchNotice({ info, foeTurn, moveCount, onClaim }: {
 /* ═════════════════════════════════════════════
    MAIN GAME COMPONENT
 ═════════════════════════════════════════════ */
-export default function Game({ match, onExit }: { match?: OnlineMatch; onExit?: () => void }) {
+export default function Game({ match, onExit, onWin }: {
+  match?: Match;
+  onExit?: () => void;
+  /** Counts a win for the ranking and returns the new total */
+  onWin?: () => Promise<number>;
+}) {
   const { state: gameState, dispatch } = useGame();
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [detailCard, setDetailCard] = useState<string | null>(null);
@@ -368,8 +372,8 @@ export default function Game({ match, onExit }: { match?: OnlineMatch; onExit?: 
   // Online: moves of the other player, waiting for their turn to be shown
   const [inbox, setInbox] = useState<RemoteMove[]>([]);
   const [askedRematch, setAskedRematch] = useState(false);
-  const info = useSyncExternalStore(match?.subscribeInfo ?? NO_SUBSCRIPTION, match?.getInfo ?? (() => OFFLINE_INFO));
-  const foeName = match ? '相手' : 'AI';
+  const info = useSyncExternalStore(match?.subscribeInfo ?? NO_SUBSCRIPTION, match?.getInfo ?? (() => FRESH_INFO));
+  const foeName = match?.foeName ?? 'AI';
 
   const [playerFloatingTexts, setPlayerFloatingTexts] = useState<FloatingTextEffect[]>([]);
   const [oppFloatingTexts, setOppFloatingTexts] = useState<FloatingTextEffect[]>([]);
@@ -409,13 +413,14 @@ export default function Game({ match, onExit }: { match?: OnlineMatch; onExit?: 
     const events = ['pointerdown', 'click', 'keydown'];
     events.forEach(type => window.addEventListener(type, unlockSound));
     unlockSound();
-    fx.setFoeName(foeName);
     const unmount = fx.mountFx(fxLayer.current!);
     return () => {
       events.forEach(type => window.removeEventListener(type, unlockSound));
       unmount();
     };
-  }, [foeName]);
+  }, []);
+
+  useEffect(() => fx.setFoeName(foeName), [foeName]);
 
   /* ── A tap skips the animation that is playing ── */
   useEffect(() => {
@@ -537,6 +542,16 @@ export default function Game({ match, onExit }: { match?: OnlineMatch; onExit?: 
     return () => clearTimeout(t);
   }, [gameState, busy, perform, match]);
 
+  /* ── Ranking: one win per game. Someone leaving right away doesn't count ── */
+  const [totalWins, setTotalWins] = useState<number | null>(null);
+  const winCounted = useRef(false);
+  useEffect(() => {
+    if (!onWin || winCounted.current || gameState.status !== 'player1-win') return;
+    winCounted.current = true;
+    if (opponent.life > 0 && gameState.turn < 3) return;
+    onWin().then(setTotalWins, () => {});
+  }, [gameState.status, gameState.turn, opponent.life, onWin]);
+
   /* ── Trophies: checked once when the player wins ── */
   useEffect(() => {
     if (gameState.status === 'player1-win') {
@@ -644,7 +659,7 @@ export default function Game({ match, onExit }: { match?: OnlineMatch; onExit?: 
           <span>ターン {gameState.turn}</span>
           <span className="top-sep">|</span>
           <span className={isPlayerTurn ? 'you-indicator' : 'opp-indicator'}>
-            {gameState.status !== 'playing' ? '決着' : isPlayerTurn ? 'あなたのターン' : match ? '相手のターン' : 'AI思考中…'}
+            {gameState.status !== 'playing' ? '決着' : isPlayerTurn ? 'あなたのターン' : match ? `${foeName}のターン` : 'AI思考中…'}
           </span>
         </div>
         <div className="top-info">
@@ -899,6 +914,10 @@ export default function Game({ match, onExit }: { match?: OnlineMatch; onExit?: 
                     ))}
                   </div>
                 </div>
+              )}
+
+              {totalWins !== null && (
+                <p className="gameover-wins">ランダム対戦 通算{totalWins}勝</p>
               )}
 
               {match ? (
