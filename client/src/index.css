@@ -295,6 +295,13 @@
   outline-offset: -3px;
 }
 
+/* Holds the selected card's panel, which hangs over the board */
+.card-top {
+  position: relative;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
 /* ── Board ── */
 .board {
   flex: 1;
@@ -1028,7 +1035,7 @@
   }
 
   .game-root > .top-bar,
-  .game-root > .card-index {
+  .game-root > .card-top {
     grid-column: 1 / -1;
   }
 
@@ -1372,11 +1379,6 @@
   padding: 1rem;
 }
 
-.action-menu-overlay {
-  align-items: flex-end;
-  padding-bottom: 0;
-}
-
 /* ── Card detail modal ── */
 .modal-card-detail {
   background: #fff;
@@ -1440,19 +1442,53 @@
 
 /* ── Action menu (bottom sheet) ── */
 .action-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  width: calc(100% - 1rem);
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 0.9rem;
   background: #fff;
-  border-radius: 16px 16px 0 0;
-  width: 100%;
-  max-width: 420px;
-  padding: 1.25rem 1.25rem 1.5rem;
-  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.2);
+  border: 2px solid #141414;
+  border-radius: 14px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.3);
+  animation: menu-drop 0.18s ease-out;
+}
+
+@keyframes menu-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+/* Centred over the board, not over the log beside it */
+@media (min-width: 1024px) {
+  .action-menu {
+    right: 280px;
+  }
+}
+
+.action-close-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 48px;
+  height: 48px;
+  font-size: 1.1rem;
+  color: #333;
 }
 
 .action-menu-header {
   display: flex;
   align-items: center;
   gap: 1rem;
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
+  /* Three lines, so that the buttons stay put while switching cards */
+  min-height: 7rem;
 }
 
 .action-menu-card-preview {
@@ -1475,6 +1511,7 @@
 }
 
 .action-menu-name {
+  padding-right: 2.2rem;
   font-size: 1.25rem;
   font-weight: 800;
   color: #111;
@@ -1535,28 +1572,40 @@
 }
 
 .action-btn--use {
-  border-color: #333;
+  border-color: #141414;
+  background: #141414;
+  color: #fff;
+}
+
+.action-btn--use:hover:not(:disabled) {
+  background: #3a3a3a;
+}
+
+/* Short phones: one-line buttons, so that my LP and cost stay in view */
+@media (max-width: 639px) and (max-height: 700px) {
+  .action-menu {
+    padding: 0.6rem 0.75rem;
+  }
+
+  .action-menu-header {
+    margin-bottom: 0.4rem;
+  }
+
+  .action-btn {
+    flex-direction: row;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 48px;
+    padding: 0.4rem;
+  }
+
+  .action-btn-sub {
+    display: none;
+  }
 }
 
 .action-btn--summon {
   border-color: #666;
-}
-
-.action-cancel-btn {
-  width: 100%;
-  margin-top: 0.75rem;
-  min-height: 48px;
-  padding: 0.6rem;
-  border: 1px solid #8a8782;
-  border-radius: 8px;
-  background: #fafafa;
-  color: #333;
-  font-weight: 600;
-  font-size: 1rem;
-}
-
-.action-cancel-btn:hover {
-  background: #eee;
 }
 
 /* ── Online: lobby and connection notices ── */

@@ -120,6 +120,7 @@ function HandCard({ letter, selected, onClick, onRightClick, dimmed, away }: {
     <button
       onClick={onClick}
       onContextMenu={(e: React.MouseEvent) => { e.preventDefault(); onRightClick(); }}
+      aria-pressed={selected}
       aria-label={`${letter} ${CARD_DEFINITIONS[letter].name}（コスト${CARD_DEFINITIONS[letter].cost}）`}
       className={`hand-card ${selected ? 'hand-card--selected' : ''} ${dimmed ? 'hand-card--dimmed' : ''} ${away ? 'hand-card--away' : ''}`}
     >
@@ -165,7 +166,8 @@ function CardDetailModal({ letter, onClose }: { letter: string; onClose: () => v
 }
 
 /* ─────────────────────────────────────────────
-   Action menu (Use / Summon) — bottom sheet
+   Selected card (Use / Summon) — opens above the board, so that the hand
+   stays in reach and tapping another card just switches it
 ───────────────────────────────────────────── */
 function CardActionMenu({ card, canUse, canSummon, onUse, onSummon, onCancel, cost }: {
   card: CardLetter;
@@ -179,9 +181,9 @@ function CardActionMenu({ card, canUse, canSummon, onUse, onSummon, onCancel, co
   const def = CARD_DEFINITIONS[card];
   if (!def) return null;
   return (
-    <div className="modal-overlay action-menu-overlay" onClick={onCancel}>
-      <div className="action-menu animate-slide-up" onClick={(e: React.MouseEvent) => e.stopPropagation()}>
-        <div className="action-menu-header">
+      <section className="action-menu" aria-label="選んだカード">
+        <button onClick={onCancel} className="action-close-btn" aria-label="閉じる">✕</button>
+        <div className="action-menu-header" aria-live="polite">
           <div className="action-menu-card-preview">{card}</div>
           <div className="action-menu-info">
             <div className="action-menu-name">{def.name} <small>コスト {cost}</small></div>
@@ -200,9 +202,7 @@ function CardActionMenu({ card, canUse, canSummon, onUse, onSummon, onCancel, co
             <span className="action-btn-sub">Uniとして配置</span>
           </button>
         </div>
-        <button onClick={onCancel} className="action-cancel-btn">キャンセル</button>
-      </div>
-    </div>
+      </section>
   );
 }
 
@@ -381,7 +381,7 @@ export default function Game({ match, onExit, onWin }: {
   onWin?: () => Promise<number>;
 }) {
   const { state: gameState, dispatch } = useGame();
-  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [selection, setSelection] = useState<{ idx: number; card: CardLetter } | null>(null);
   const [detailCard, setDetailCard] = useState<string | null>(null);
   const [showLog, setShowLog] = useState(false);
   const [viewingBoard, setViewingBoard] = useState(false);
@@ -411,7 +411,9 @@ export default function Game({ match, onExit, onWin }: {
   const isPlayerTurn = gameState.currentPlayer === 'player1';
   const player = gameState.player1;
   const opponent = gameState.player2;
-  const selectedCard = selectedIdx !== null ? player.hand[selectedIdx] ?? null : null;
+  // Lapses when the hand shifts (a card stolen or erased), so a tap never plays a different card
+  const selectedIdx = selection && player.hand[selection.idx] === selection.card ? selection.idx : null;
+  const selectedCard = selectedIdx !== null ? player.hand[selectedIdx] : null;
 
   // Track LP leaks/changes
   useEffect(() => {
@@ -587,7 +589,7 @@ export default function Game({ match, onExit, onWin }: {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      setSelectedIdx(null);
+      setSelection(null);
       setDetailCard(null);
     };
     window.addEventListener('keydown', onKeyDown);
@@ -598,30 +600,30 @@ export default function Game({ match, onExit, onWin }: {
   const canPlay = isPlayerTurn && gameState.status === 'playing' && !busy && inbox.length === 0 && !info.rejected;
 
   const handleCardClick = (idx: number) => {
-    if (busy) return;
     playSound('tap');
-    // Cards can still be read while the AI is playing
-    if (canPlay) setSelectedIdx(idx);
-    else setDetailCard(player.hand[idx]);
+    // Cards can also be read while the opponent is playing
+    setSelection(selectedIdx === idx ? null : { idx, card: player.hand[idx] });
   };
 
   const handleUseCard = () => {
     if (!selectedCard || !canPlay) return;
     perform({ type: 'USE_EFFECT_CARD', playerId: 'player1', card: selectedCard }, selectedIdx!);
-    setSelectedIdx(null);
+    setSelection(null);
   };
 
   const handleSummonCard = () => {
     if (!selectedCard || !canPlay) return;
     perform({ type: 'SUMMON_UNI', playerId: 'player1', card: selectedCard });
-    setSelectedIdx(null);
+    setSelection(null);
   };
 
   const handleAttackAll = () => {
+    setSelection(null);
     if (canPlay && canAttack(gameState, 'player1')) perform({ type: 'ATTACK_ALL', playerId: 'player1' });
   };
 
   const handleEndTurn = () => {
+    setSelection(null);
     if (canPlay) perform({ type: 'END_TURN' });
   };
 
@@ -641,7 +643,7 @@ export default function Game({ match, onExit, onWin }: {
     setCastingIdx(null);
     setShowResult(false);
     dispatch({ type: 'RESET_GAME' });
-    setSelectedIdx(null);
+    setSelection(null);
     setDetailCard(null);
     setEarnedTrophies([]);
     setViewingBoard(false);
@@ -691,7 +693,20 @@ export default function Game({ match, onExit, onWin }: {
         </div>
       </header>
 
-      <CardIndex onOpen={setDetailCard} />
+      <div className="card-top">
+        <CardIndex onOpen={setDetailCard} />
+        {selectedCard && !gameState.selectionState && gameState.status === 'playing' && (
+          <CardActionMenu
+            card={selectedCard}
+            canUse={canPlay && playerCanUseEffect}
+            canSummon={canPlay && playerCanSummonCard}
+            cost={CARD_DEFINITIONS[selectedCard].cost}
+            onUse={handleUseCard}
+            onSummon={handleSummonCard}
+            onCancel={() => setSelection(null)}
+          />
+        )}
+      </div>
 
       {match && gameState.status === 'playing' && (
         <MatchNotice
@@ -706,7 +721,7 @@ export default function Game({ match, onExit, onWin }: {
       )}
 
       {/* ── Board ── */}
-      <main className="board">
+      <main className="board" onClick={() => setSelection(null)}>
 
         {/* ── Opponent Hand (face‑down) ── */}
         <div className="hand-row hand-row--opp" data-fx="player2-hand">
@@ -877,26 +892,13 @@ export default function Game({ match, onExit, onWin }: {
           />
         ))}
       </div>
-      <div className="hand-hint">{canPlay ? 'カードを選んで「使用」か「召喚」' : 'カードを選ぶと効果を確認できます'}</div>
+      <div className="hand-hint">カードを押すと、上に効果が出ます</div>
 
       {/* ── Game Log ── */}
       <GameLogPanel logs={gameState.log} show={showLog} onToggle={() => setShowLog(!showLog)} onOpenCard={setDetailCard} />
 
       {/* ── Battle effects ── */}
       <div ref={fxLayer} className="fx-layer" aria-hidden="true"><canvas /></div>
-
-      {/* ── Action menu ── */}
-      {selectedCard && canPlay && (
-        <CardActionMenu
-          card={selectedCard}
-          canUse={playerCanUseEffect}
-          canSummon={playerCanSummonCard}
-          cost={CARD_DEFINITIONS[selectedCard].cost}
-          onUse={handleUseCard}
-          onSummon={handleSummonCard}
-          onCancel={() => setSelectedIdx(null)}
-        />
-      )}
 
       {/* ── Selection Overlay (Only show if it's player1's turn to select) ── */}
       {gameState.selectionState && gameState.selectionState.playerId === 'player1' && (
