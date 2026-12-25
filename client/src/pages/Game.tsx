@@ -184,7 +184,7 @@ function CardActionMenu({ card, canUse, canSummon, onUse, onSummon, onCancel, co
         <div className="action-menu-header">
           <div className="action-menu-card-preview">{card}</div>
           <div className="action-menu-info">
-            <div className="action-menu-name">{def.name} ({cost} Cost)</div>
+            <div className="action-menu-name">{def.name} <small>コスト {cost}</small></div>
             <div className="action-menu-desc">{def.description}</div>
           </div>
         </div>
@@ -682,7 +682,7 @@ export default function Game({ match, onExit, onWin }: {
           <span>ターン {gameState.turn}</span>
           <span className="top-sep">|</span>
           <span className={isPlayerTurn ? 'you-indicator' : 'opp-indicator'}>
-            {gameState.status !== 'playing' ? '決着' : isPlayerTurn ? 'あなたのターン' : match ? `${foeName}のターン` : 'AI思考中…'}
+            {gameState.status !== 'playing' ? '決着' : isPlayerTurn ? 'あなたの番' : match ? `${foeName}の番` : 'AIの番'}
           </span>
         </div>
         <div className="top-info">

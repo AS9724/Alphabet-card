@@ -39,7 +39,7 @@ export default function Home() {
         <h1 className="text-4xl md:text-6xl font-black tracking-tighter mb-4">
           ALPHABET <span className="text-gray-400">CARD GAME</span>
         </h1>
-        <p className="text-gray-400 max-w-xl mx-auto mb-8 text-sm md:text-base">
+        <p className="text-gray-400 max-w-xl mx-auto mb-8 text-base text-balance">
           26種類のアルファベットが織りなす戦略的カードバトル。<br />
           リソースを管理し、相手のLPを0にすれば勝利。
         </p>
@@ -47,7 +47,7 @@ export default function Home() {
           onClick={() => setLocation('/game')}
           className="game-btn bg-white text-black px-10 py-3 text-lg hover:bg-gray-200"
         >
-          GAME START
+          AIと対戦
         </button>
         {onlineAvailable && (
           <button
@@ -63,31 +63,31 @@ export default function Home() {
         {/* ── Basic Rules ── */}
         <section className="mb-16">
           <h2 className="text-2xl font-black border-b-4 border-black pb-2 mb-6">BASIC RULES</h2>
-          <div className="grid md:grid-cols-2 gap-8 text-sm leading-relaxed">
+          <div className="grid md:grid-cols-2 gap-4 md:gap-8 text-base leading-relaxed">
             <div className="space-y-4">
               <div className="bg-white p-4 border-2 border-black rounded-lg">
-                <h3 className="font-black mb-1">勝敗条件</h3>
+                <h3 className="font-black mb-1 text-lg">勝敗条件</h3>
                 <p>相手プレイヤーのライフポイント (LP) を 0 にした方の勝利です。</p>
-                <div className="mt-2 text-xs font-bold bg-gray-100 p-2 rounded">
+                <div className="mt-2 text-sm font-bold bg-gray-100 p-2 rounded">
                   初期LP: {GAME_CONSTANTS.INITIAL_LIFE}
                 </div>
               </div>
               <div className="bg-white p-4 border-2 border-black rounded-lg">
-                <h3 className="font-black mb-1">コストとドロー</h3>
+                <h3 className="font-black mb-1 text-lg">コストとドロー</h3>
                 <p>毎ターン 3 コスト回復し、山札から 2 枚ドローします。</p>
-                <p className="text-gray-500 mt-1">※手札上限は {GAME_CONSTANTS.MAX_HAND_SIZE} 枚です。</p>
+                <p className="text-gray-600 mt-1">※手札上限は {GAME_CONSTANTS.MAX_HAND_SIZE} 枚です。</p>
               </div>
             </div>
             <div className="space-y-4">
               <div className="bg-white p-4 border-2 border-black rounded-lg">
-                <h3 className="font-black mb-1">召喚と攻撃</h3>
+                <h3 className="font-black mb-1 text-lg">召喚と攻撃</h3>
                 <p>1ターンに1度、手札のカードを「Uni」として召喚できます。</p>
                 <p className="mt-1">攻撃ボタンを押すと、自分のUni全員で一斉に攻撃します。</p>
               </div>
               <div className="bg-white p-4 border-2 border-black rounded-lg">
-                <h3 className="font-black mb-1">エフェクトの使用</h3>
+                <h3 className="font-black mb-1 text-lg">エフェクトの使用</h3>
                 <p>手札のカードを「エフェクトカード」として使用し、特殊効果を発動できます。</p>
-                <p className="text-gray-500 mt-1">※コストがある限り、1ターンに何枚でも使用可能です。</p>
+                <p className="text-gray-600 mt-1">※コストがある限り、1ターンに何枚でも使用可能です。</p>
               </div>
             </div>
           </div>
@@ -100,15 +100,15 @@ export default function Home() {
           </div>
           <div>
             <h2 className="text-2xl font-black mb-2 italic">ABOUT "Uni"</h2>
-            <p className="text-sm text-gray-400 mb-4 leading-relaxed">
+            <p className="text-base text-gray-300 mb-4 leading-relaxed">
               全てのアルファベットカードは、フィールドに召喚されると「Uni（ウニ）」になります。
               Uniは実体を持った兵士であり、直接攻撃の要となります。
             </p>
             <div className="inline-flex items-center gap-4 bg-zinc-800 px-4 py-2 rounded-lg border border-zinc-600">
-              <span className="text-xs font-bold text-gray-500 uppercase">Status</span>
+              <span className="text-sm font-bold text-gray-300 uppercase">Status</span>
               <span className="text-xl font-black tracking-widest italic">ATK 1000 / DEF 1000</span>
             </div>
-            <p className="text-xs text-gray-500 mt-4">
+            <p className="text-sm text-gray-300 mt-4">
               ※相手の場にUniがいる場合、攻撃はまず相手のUniに向かいます。Uni同士の戦闘では双方が破壊されます。
             </p>
           </div>
@@ -121,27 +121,27 @@ export default function Home() {
             <div className="p-6 bg-black text-white">
               <h3 className="text-lg font-black italic">画面の見方と流れ</h3>
             </div>
-            <div className="p-6 space-y-6 text-sm leading-relaxed">
+            <div className="p-6 space-y-6 text-base leading-relaxed">
               <div className="flex gap-4">
                 <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center font-black shrink-0">1</div>
                 <div>
-                  <h4 className="font-black mb-1 text-base">フェイズ進行</h4>
+                  <h4 className="font-black mb-1 text-lg">フェイズ進行</h4>
                   <p>ゲームは「ドローフェイズ → メインフェイズ → エンドフェイズ」の順で進みます。メインフェイズではカードの使用やUniの召喚、攻撃が行えます。</p>
                 </div>
               </div>
               <div className="flex gap-4 border-t border-gray-100 pt-6">
                 <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center font-black shrink-0">2</div>
                 <div>
-                  <h4 className="font-black mb-1 text-base">フィールド構成</h4>
+                  <h4 className="font-black mb-1 text-lg">フィールド構成</h4>
                   <p>中央の仕切りを挟んで、上が相手、下が自分のフィールドです。Uniは最大 {GAME_CONSTANTS.MAX_UNI_SLOTS} 体まで並べることができます。</p>
                 </div>
               </div>
               <div className="flex gap-4 border-t border-gray-100 pt-6">
                 <div className="w-8 h-8 rounded-full bg-black text-white flex items-center justify-center font-black shrink-0">3</div>
                 <div>
-                  <h4 className="font-black mb-1 text-base">戦闘のルール</h4>
+                  <h4 className="font-black mb-1 text-lg">戦闘のルール</h4>
                   <p>攻撃ボタンを押すと、自分のUniが相手のUniを狙って攻撃します。相手にUniがいない場合、直接プレイヤーにダメージを与えます。</p>
-                  <p className="text-gray-500 mt-1 italic">※Uniの攻撃力は一律 {GAME_CONSTANTS.UNI_ATTACK} です。</p>
+                  <p className="text-gray-600 mt-1 italic">※Uniの攻撃力は一律 {GAME_CONSTANTS.UNI_ATTACK} です。</p>
                 </div>
               </div>
             </div>
@@ -159,12 +159,12 @@ export default function Home() {
                 </div>
                 <div className="p-3 flex-1">
                   <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-black uppercase tracking-wider">{card.name}</span>
-                    <span className="text-[10px] font-bold bg-gray-100 px-2 py-0.5 rounded border border-gray-200">
-                      COST {card.cost}
+                    <span className="text-base font-black">{card.name}</span>
+                    <span className="text-sm font-bold bg-gray-100 px-2 py-0.5 rounded border border-gray-200">
+                      コスト {card.cost}
                     </span>
                   </div>
-                  <p className="text-[12px] leading-snug text-gray-600 font-medium">{card.description}</p>
+                  <p className="text-base leading-normal text-gray-700">{card.description}</p>
                 </div>
               </div>
             ))}
@@ -177,12 +177,12 @@ export default function Home() {
             onClick={() => setLocation('/game')}
             className="game-btn bg-black text-white px-12 py-4 text-xl font-black hover:bg-gray-800 shadow-2xl animate-pulse"
           >
-            PLAY NOW
+            AIと対戦
           </button>
         </div>
       </main>
 
-      <footer className="bg-zinc-100 py-8 text-center text-[10px] font-bold text-gray-400 border-t border-zinc-200 uppercase tracking-widest">
+      <footer className="bg-zinc-100 py-8 text-center text-sm font-bold text-gray-600 border-t border-zinc-200">
         Alphabet Card Game Engine v1.0 | Pure Strategy Battle
       </footer>
 
@@ -190,11 +190,11 @@ export default function Home() {
       {showTrophies && (
         <div className="modal-overlay z-50 p-6 flex items-center justify-center">
           <div className="bg-white w-full max-w-4xl max-h-[90vh] rounded-3xl overflow-hidden shadow-2xl border-4 border-black flex flex-col">
-            <header className="bg-black text-white p-6 flex justify-between items-center">
+            <header className="bg-black text-white p-6 shrink-0 flex justify-between items-center">
               <div>
                 <h2 className="text-2xl font-black italic tracking-tighter">TROPHY GALLERY</h2>
-                <div className="text-xs font-bold text-gray-400 uppercase tracking-widest mt-1">
-                  {earnedCount} / {trophies.length} Trophies Earned
+                <div className="text-sm font-bold text-gray-300 mt-1">
+                  {earnedCount} / {trophies.length} 獲得
                 </div>
               </div>
               <button
@@ -206,17 +206,17 @@ export default function Home() {
               </button>
             </header>
 
-            <div className="p-6 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 bg-[#f9f9f9]">
+            <div className="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 bg-[#f9f9f9]">
               {trophies.map(t => (
                 <div
                   key={t.id}
-                  className={`p-4 border-2 rounded-xl transition-all ${t.earned ? 'border-yellow-400 bg-white shadow-md' : 'border-gray-200 bg-gray-100/50 opacity-40'}`}
+                  className={`p-4 border-2 rounded-xl transition-all ${t.earned ? 'border-yellow-400 bg-white shadow-md' : 'border-gray-200 bg-gray-100'}`}
                 >
                   <div className="text-3xl mb-3">{t.earned ? '⭐' : '🔒'}</div>
-                  <div className="text-xs font-black uppercase mb-1 leading-tight tracking-tighter">{t.name}</div>
-                  <p className="text-[10px] text-gray-500 leading-tight font-bold">{t.description}</p>
+                  <div className="text-base font-black mb-1 leading-tight">{t.name}</div>
+                  <p className="text-sm text-gray-700 leading-normal">{t.description}</p>
                   {t.earned && t.earnedDate && (
-                    <div className="text-[8px] text-yellow-700 mt-3 font-black bg-yellow-400/10 py-1 px-2 rounded-full inline-block">
+                    <div className="text-sm text-yellow-800 mt-3 font-black bg-yellow-400/10 py-1 px-2 rounded-full inline-block">
                       {t.earnedDate}
                     </div>
                   )}
@@ -227,9 +227,9 @@ export default function Home() {
             <footer className="p-4 border-t-2 border-black text-center bg-white">
               <button
                 onClick={() => setShowTrophies(false)}
-                className="game-btn bg-black text-white px-8 py-2 text-sm"
+                className="game-btn bg-black text-white px-8 py-2"
               >
-                CLOSE
+                閉じる
               </button>
             </footer>
           </div>
