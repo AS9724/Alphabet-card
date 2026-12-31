@@ -396,11 +396,11 @@ ${bandHtml}`);
   const FIRST = [null,
     () => ({ text: `まず、${pref(first()).name}に支部を置きましょう`, facts: [], cta: `${pref(first()).name}に置く`, go: () => plant(first()) }),
     () => ({ text: '来月、代表は何をしますか', facts: [], cta: '予定を決める', go: () => DRIVEUI.open() }),
-    () => { const s = G.s; return { text: OPENING.first(s) && s.lastVote < 0 ? '準備ができました。2月は総選挙です' : OPENING.first(s) && s.m < 3 ? '次は、4月の統一地方選です' : '今月の用事は済みました', facts: [], cta: '進める', go: () => G.pace(1) }; },
-    () => ({ text: `2月は総選挙。${G.s.open?.at === undefined ? '' : pref(G.s.open.at).name + 'で'}立つ人を1人決めましょう`, facts: [], cta: '3人に会う'.replace('3', STAR.box(G.s).pool.length), go: () => STARUI.pool() }),
+    () => { const s = G.s; return { text: OPENING.first(s) && s.lastVote < 0 ? '2月は、総選挙です' : OPENING.first(s) && s.m < 3 ? '次は、4月の統一地方選です' : '今月の用事は済みました', facts: [], cta: '進める', go: () => G.pace(1) }; },
+    null,
     () => { const x = OPENING.cur(G.s); return x && { text: x.t, facts: [], cta: x.cta, go: () => { if (x.id === 'drive') return DRIVEUI.open(); if (x.go) return GOVUI.go(x.go); if (x.id === 'pref') return P.pref({ area: first() }); visit(...x.at); } }; }];
   // 案内は、どの手が先でも進む。3か月たつか、支部を2つ増やすか、総選挙を終えたら必ず終わる。保存から再開しても、党のいまの形から決め直す
-  const START = 2; function guideNow() { const s = G.s; if (OPENING.on(s)) return steps({ pick: 4, go: 3, branch: 1, see: 5 }[OPENING.step(s, G.speed > 0)] || 0); if (!s?.guide) return; const d = s.guided || {}; steps(s.m >= 3 || R.offices(s) >= START + 2 || s.lastVote > 0 || s.called || s.gov || s.over || d.time ? 0 : !d.open && R.offices(s) <= START ? 1 : !d.eff ? 2 : 3); }
+  const START = 2; function guideNow() { const s = G.s; if (OPENING.on(s)) return steps({ go: 3, branch: 1, see: 5 }[OPENING.step(s, G.speed > 0)] || 0); if (!s?.guide) return; const d = s.guided || {}; steps(s.m >= 3 || R.offices(s) >= START + 2 || s.lastVote > 0 || s.called || s.gov || s.over || d.time ? 0 : !d.open && R.offices(s) <= START ? 1 : !d.eff ? 2 : 3); }
   const guided = k => { if (OPENING.on(G.s)) { OPENING.met(G.s, { open: 'branch', eff: 'drive' }[k] || k); return guideNow(); } if (!G.s.guide) return; G.s.guided = { ...(G.s.guided || {}), [k]: 1 }; guideNow(); };
   let taught = ''; const steps = n => { const x = n === 5 && OPENING.cur(G.s)?.id || ''; if ((G.s.guide || 0) === n && taught === x) return; taught = x; G.s.guide = n; hinted = null; if (!title && !night) { side(); advise(); } };
   function lead() { guideNow(); const n = !title && !night && G.s?.guide || 0; for (const i of [1, 2, 3, 4, 5]) document.body.classList.toggle('g' + i, n === i); if (n === 1 && !pan && !OPENING.on(G.s)) { const q = W.toScreen(W.anchor[first()]); $('beacon').hidden = !q.ok; $('beacon').style.transform = `translate(${q.x}px,${q.y}px)`; } else $('beacon').hidden = true; }
@@ -410,7 +410,6 @@ ${bandHtml}`);
     const s = G.s, low = look(), room = Math.max(0, R.cap(s)), all = s.seats + upMe(), best = R.bestPref(s), left = s.vote - s.m, old = s.hist[s.hist.length - 7]?.[4];
     if (s.surge && s.cash >= 0) { const e = s.surge.until - s.m, g = !!(s.got || {}).ready, b = (s.bets || []).find(x => x.id === 'ready'); return { text: `発信に追い風。あと${e}か月`, facts: [`総選挙まで ${left}か月${left > e ? '（追い風の後になる）' : ''}`, `全国の候補者名簿 ${g ? 'ある' : b ? `あと${b.end - s.m}か月` : 'ない'}`, `いま立てられる区 ${pct(R.readyRun(s))}`], go: () => visit('hq', 'plan') }; }
     if (s.cash < 0 || (low.dry >= 0 && low.dry < 7)) return { text: '資金の見通しが厳しくなっています', facts: [`最も苦しい月 ${low.at}か月後 ${yen(low.low)}`, `借りられる額 ${yen(room)}`, `毎月の収支 ${plus(R.profit(s))}`], go: () => visit(room >= 100 ? 'bank' : 'hq', 'power') };
-    { const x = typeof STARUI !== 'undefined' && STARUI.hint(); if (x) return x; }
     const g = API.advice?.(s); if (g) return s.gov ? null : g;
     if (left <= 6 && left > 0) { const p = R.plan(s, 0, 0); return { text: `総選挙まで${left}か月です`, facts: [`支部の候補だけで ${yen(p.cost)}`, `ほかに立てられる人 ${R.runMax(s)}人、1人${yen(R.C.RUN)}`, `手元 ${yen(s.cash)}、借りられる額 ${yen(room)}`], go: () => visit('bank') }; }
     if (PU() && !s.planks && (s.gov || (s.m > 1 && left <= 18))) return { text: `${s.gov ? '政権公約' : '公約'}をまだ発表していません`, facts: [`総選挙まで ${left}か月`, '評価が高いと得票が増える'], go: () => planks() };
@@ -503,8 +502,8 @@ ${key('go', 0, '投票へ', p.cost > s.cash ? '資金が足りず、できる範
   function ballot1() {
     const s = G.s, zero = R.PREFS.map(() => 0); let sent = false; blitz = 0;
     API.open('ballot', { big: true, fixed: true, skin: 'ballot', title: '<small>2月</small>はじめての総選挙', html() {
-      const O = STAR.odds(s), L = STAR.box(s).list;
-      return `<div class="st-list op-run">${L.map(x => { const q = STAR.person(s, x.i); return `<span>${FACES.html(q.name)}<b>${esc(q.name)}<small>${pref(x.a).name}</small></b><em>当選の見込み<b>${(O[x.i]?.p || 0) < 0.01 ? '1%未満' : pct(O[x.i].p)}</b></em></span>`; }).join('')}</div>${key('go', 0, '投票へ', `候補者の費用 ${yen(R.plan(s, zero, 0).cost)}`, { cls: 'main huge' })}`; },
+      const L = (s.folk?.list || []).filter(x => !x.h), n = Math.round(R.plan(s, zero, 0).seats);
+      return `<div class="st-list op-run">${L.slice(0, 4).map(q => { const p = FOLK.card(q); return `<span>${FACES.html(p.name)}<b>${esc(p.name)}<small>${pref(q.a).name}</small></b></span>`; }).join('')}</div>${key('go', 0, '投票へ', `予想 ${n}議席　費用 ${yen(R.plan(s, zero, 0).cost)}`, { cls: 'main huge' })}`; },
       on(act) { if (act === 'go' && !sent) { sent = true; API.close(true); usual = Math.round(seatsOf(s)); hoped = R.plan(s, zero, 0); mainly = false; const why = G.vote(zero, 0); if (why) { wire(why, 'bad'); ballot(); } } } });
   }
   // ---- 開票の夜。票の筒が積み上がり、過半数の線をこえるか ----
@@ -563,7 +562,7 @@ ${key('go', 0, '投票へ', p.cost > s.cash ? '資金が足りず、できる範
     $('ui').addEventListener('input', e => { const d = e.target.dataset; if (d.act && $('pan').contains(e.target)) { pan?.on?.(d.act, e.target.value, e.target); API.sound('clink'); } else if (d.act === 'mode') { mode = Math.min(+e.target.value, hasInd() ? 3 : 2); API.sound('tap'); side(); if (mode) tint(true); else W.resetTint?.(true); } else if (e.target.id === 'pname') title.party = e.target.value; });
     addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || title || night || e.ctrlKey || e.metaKey) return; if (e.key === 'Escape' && pan && !pan.fixed) API.close(); if (pan?.big) return; if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); G.pace(G.speed ? 0 : 1); } if (/^[123]$/.test(e.key)) G.pace(e.key - 1);  });
     G.on('change', all); G.on('pace', () => G.s && !title && !night && top()); G.on('view', () => { if (!title && G.s) { side(); advise(); } }); G.on('pick', pick); G.on('event', happen); G.on('tick', month); G.on('act', acted); G.on('act', e => { if (!e.ok || !G.s.guide) return; if (e.name === 'openAt') guided('open'); if (e.name === 'drive:set' || e.name === 'drive:setAuto' || e.name === 'setEffort') guided('eff'); }); G.on('pace', v => { if (v && G.s?.guide) { guided('time'); G.changed(); } }); G.on('news', t => wire(t)); nightOn();
-    G.on('held', () => { if (!pan && !title) FIRST[OPENING.step(G.s) === 'branch' ? 1 : 4]().go(); }); { let idle = 0; setInterval(() => { const s = G.s, still = s && !G.speed && !pan && !title && !night && !G.modal && !s.over && !s.called && !s.turn && s.m < 36; idle = still ? idle + 1 : 0; document.body.classList.toggle('nudge', idle > 7); }, 1000); } /* 止まったまま何もしていない時は、再生ボタンを光らせる */
+    G.on('held', () => { if (!pan && !title) FIRST[1]().go(); }); { let idle = 0; setInterval(() => { const s = G.s, still = s && !G.speed && !pan && !title && !night && !G.modal && !s.over && !s.called && !s.turn && s.m < 36; idle = still ? idle + 1 : 0; document.body.classList.toggle('nudge', idle > 7); }, 1000); } /* 止まったまま何もしていない時は、再生ボタンを光らせる */
     G.on('new', () => { house = 'low'; hinted = last = null; moved = 0; seen.clear(); if (!title && G.s.called) setTimeout(ballot, 300); if (!title && G.s.over) setTimeout(ending, 300); }); addEventListener('resize', () => { $('pan').style.minHeight = ''; frameIt(); aim.until = now() + 400; if (title) drawTitle(); else all(); });
     let lastBlk = '';
     const padBox = (el, p = 4) => { if (!el || !el.offsetWidth) return null; const r = el.getBoundingClientRect(); return [r.left - p, r.top - p, r.right + p, r.bottom + p]; };

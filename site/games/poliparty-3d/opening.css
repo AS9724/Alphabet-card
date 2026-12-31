@@ -1,3 +1,5 @@
+/* 顔と名前の一覧 */
+.st-list{display:grid;gap:7px;margin:8px 0}#ui .st-list button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:0 10px;align-items:center;min-height:62px;padding:7px 12px;border-radius:14px;background:var(--mist);text-align:left}#ui .st-list .av{--s:44px;grid-row:1/3}.st-list b{font-size:16px}#ui .st-list b small{margin-left:8px;font-size:13px;font-weight:500;color:var(--sub)}.st-list span{grid-column:2;font-size:13px;color:var(--sub)}.st-list em{grid-column:3;grid-row:1/3;font-style:normal;font-size:13px;color:var(--sub);text-align:right}.st-list em b{display:block;font:900 20px/1.2 var(--big);color:var(--ink)}
 /* 序盤の一本道 */
 #medal:empty{display:none!important}
 @media(max-width:759px){.opn #medal{right:auto;gap:4px;padding:7px 10px 6px}}
@@ -6,17 +8,17 @@
 .g4 #top .tape button{opacity:.55;filter:saturate(.65)}
 .nudge #top [data-hud=pace][data-v="1"]{animation:lit 1.3s ease-in-out infinite}
 #ui .op-run>span{grid-column:1;font-size:16px;color:var(--ink);display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:0 10px;align-items:center;min-height:58px;padding:6px 12px;border-radius:14px;background:var(--mist)}#ui .op-run .av{--s:44px;grid-row:auto}#ui .op-run em{grid-column:3;grid-row:1;font-style:normal;font-size:13px;color:var(--sub);text-align:right}#ui .op-run em b{display:block;font-size:18px;color:var(--ink)}
-.op-pick,.op-way{display:grid;gap:10px;margin:6px 0 14px}
-#ui .op-pick>button,#ui .op-way>button{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 12px;align-items:center;min-height:76px;padding:10px 14px;border-radius:16px;background:var(--mist);text-align:left;border:3px solid transparent}
+.op-way{display:grid;gap:10px;margin:6px 0 14px}
+#ui .op-way>button{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 12px;align-items:center;min-height:76px;padding:10px 14px;border-radius:16px;background:var(--mist);text-align:left;border:3px solid transparent}
 #ui .op-way>button{grid-template-columns:minmax(0,1fr) auto}
-#ui .op-pick>button.on,#ui .op-way>button.on{border-color:#0fa06f;background:#e4f5ed}
-#ui .op-pick .av{--s:52px;grid-row:1/3}#ui .op-pick b,#ui .op-way b{font-size:17px;color:var(--ink)}#ui .op-pick b small,#ui .op-way b small{display:block;font-size:14px;font-weight:500;color:var(--sub);margin-top:2px}#ui .op-pick span:last-child{grid-column:2;font-size:14px;font-weight:700;color:#0a7a54}#ui .op-way em{font-style:normal;font-size:14px;font-weight:700;color:var(--ink)}
+#ui .op-way>button.on{border-color:#0fa06f;background:#e4f5ed}
+#ui .op-way b{font-size:17px;color:var(--ink)}#ui .op-way b small{display:block;font-size:14px;font-weight:500;color:var(--sub);margin-top:2px}#ui .op-way em{font-style:normal;font-size:14px;font-weight:700;color:var(--ink)}
 .opn #pan[data-id=pref] .future{display:none!important}
-#ui .op-pick button b small,#ui .op-way button b small{margin:2px 0 0;padding:0}
+#ui .op-way button b small{margin:2px 0 0;padding:0}
 .op-won{margin:4px 0 12px;text-align:center}.op-won b{display:block;font-size:30px;color:#0a7a54}.op-won span{font-size:14px;color:var(--sub)}
 .tl-say{margin:0 0 8px;font-size:14px;color:var(--sub)}.tl-say b{margin-right:8px;color:var(--ink)}
 /* 選択肢は名前だけ。説明は、選んだ物だけに出す */
 #ui .tt-opt{min-height:52px;justify-content:center}.tt.two .tt-opt:not(.wide){min-height:64px!important}#ui .tt-one{display:grid;margin:0}
-#ui .op-pick>button:not(.on) b{grid-row:1/3}
+
 /* いま考えること。教えている画面の上に、問いを1つだけ置く */
 #ui .op-ask{margin:0 16px 10px;padding:10px 14px;border-radius:14px;background:#fff1cf;font-size:15px;font-weight:700;line-height:1.5;color:var(--ink)}#ui .op-ask small{display:block;font-size:13px;color:#8a5a00}

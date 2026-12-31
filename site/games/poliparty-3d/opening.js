@@ -2,7 +2,7 @@
 // s.open = { k: 段階, … }。無い時（終わった後、前の版の保存）は、何もしばらない。計算には触れない
 //   got 教えた物、cur いま教えている物、t 前の1つが終わった月、was 始めた時の値、all 党の側は全部使える（野党で育ててから政権をとった時）
 const OPENING = (() => {
-  const R = typeof CORE !== 'undefined' ? CORE : require('./core.js'), MAX = 3, GAP = 1, WAIT = 2;
+  const R = typeof CORE !== 'undefined' ? CORE : require('./core.js'), GAP = 1, WAIT = 2;
   // 1つに1つの考えごと。open 使えるようになる画面と札、at 開く所、t 秘書の言葉、ask 画面の上に出す問い、val これが変わったら、やってみたとみなす
   const offs = s => R.offices(s);
   const PARTY = [
@@ -30,7 +30,7 @@ const OPENING = (() => {
   // その画面を使えるか。key は建物の名前、tab は中の札
   function can(s, key, tab) {
     if (!on(s)) return true; if (key === 'cabinet') return !!s.gov; if (key === 'hq' && tab === 'book') return true; const o = box(s), k = tab ? `${key}:${tab}` : key, x = ALL.find(x => x.open.includes(k) && !(k === 'diet' && !!s.gov !== RULE.includes(x)));
-    if (key === 'star') return true; if (key === 'pref' && step(s) === 'branch') return true; return !!x && (o.got.includes(x.id) || (!!o.all && mine(x)));
+    if (key === 'pref' && step(s) === 'branch') return true; return !!x && (o.got.includes(x.id) || (!!o.all && mine(x)));
   }
   // まだ教えていない物。政権にいる間は、国の仕事を先にする
   const left = s => { const o = box(s); return [...(s.gov ? RULE : []), ...(o.all ? [] : PARTY)].filter(x => !o.got.includes(x.id) && !x.no?.(s)); };
@@ -43,24 +43,20 @@ const OPENING = (() => {
   function rule(s) { if (!s?.gov?.first || s.ruled || s.m - s.gov.since > 1) return; s.ruled = 1; if (on(s)) { box(s); return; } s.open = { met: {}, got: [], t: s.m, all: s.m > 0 }; }
   function begin(s) { s.open = { off: null, met: {}, got: [], t: 3 }; return s; }
   const end = s => { delete s.open; s.coached = s.m; }; // 「次の手」の画面は勝手に開かない
-  const picked = s => s.star?.list.length || 0;
-  // いましていること。branch 支部を置く / pick 候補者を決める / go 時間を進める / see 教えている物をやってみる / null 進んでいる
+  // いましていること。branch 支部を置く / go 時間を進める / see 教えている物をやってみる / null 進んでいる
   function step(s, moving) {
     if (!on(s) || s.called || s.turn || s.over) return null;
     if (first(s)) {
-      if (s.lastVote < 0 && !s.open.met.branch && !picked(s) && R.PREFS.some(q => !R.openWhy(s, q.id))) return 'branch';
-      if (s.lastVote < 0) return picked(s) ? (moving ? null : 'go') : 'pick';
+      if (s.lastVote < 0 && !s.open.met.branch && R.PREFS.some(q => !R.openWhy(s, q.id))) return 'branch';
+      if (s.lastVote < 0) return moving ? null : 'go';
     }
     const x = cur(s); if (x && !tried(s, x)) return 'see'; return moving ? null : 'go';
   }
   // 画面を開いた。教えている物の画面なら、見たことにする
   const met = (s, key) => { if (!on(s)) return; s.open.met[key] = 1; const x = cur(s); if (x && (x.at?.[0] === key || x.go === key)) s.open.met[x.id] = 1; };
-  // 最初の支部を置いた。応募する人は、その県の人
-  const rooted = (s, a) => { s.open.met.branch = 1; s.open.at = a; for (const x of s.star?.pool || []) x.p.a = a; };
-  // 最初の候補者。1人を選ぶだけ。支部を置いた県から立ち、ほかの人は見送る。県、見込み、票の読みは、次の総選挙から
-  const spot = (s, id) => { const P = STAR.places(s, id).filter(q => !q.why); return P.find(q => q.home) || P.sort((a, b) => b.p - a.p)[0] || null; };
-  function choose(s, id) { const q = spot(s, id); if (!q) return '立てる県がない'; const w = STAR.choose(s, id, q.a); if (typeof w === 'string') return w; s.star.pool = []; return null; }
-  const hold = s => { const k = first(s) ? step(s, true) : null; return k === 'branch' ? 'まず、支部を置きましょう' : k === 'pick' ? 'まず、総選挙に立つ人を決めましょう' : null; };
+  // 最初の支部を置いた。支部長になった人が、はじめての総選挙に立つ
+  const rooted = (s, a) => { s.open.met.branch = 1; s.open.at = a; };
+  const hold = s => { return first(s) && step(s, true) === 'branch' ? 'まず、支部を置きましょう' : null; };
   // 月を進める前と後。教えている間は、補欠選挙と国の危機をかさねない
   const before = s => { if (on(s)) s.spot = null; };
   const tidy = (s, ev) => { if (!on(s)) return ev; before(s); if (s.gov?.crisis && ev.some(e => e.type === 'gov:crisis')) { s.gov.crisis = null; ev = ev.filter(e => e.type !== 'gov:crisis'); } return ev.filter(e => e.type !== 'spot'); };
@@ -73,6 +69,6 @@ const OPENING = (() => {
   const voted = s => { if (on(s)) s.open.off = R.offices(s); };
   // 知らせを控える間。統一地方選が終わるまでは、いまの選挙の話だけにする
   const calm = first;
-  return { MAX, PARTY, RULE, on, first, can, cur, ask, left, tried, rule, tidy, begin, end, picked, step, met, rooted, spot, choose, hold, before, after, voted, calm };
+  return { PARTY, RULE, on, first, can, cur, ask, left, tried, rule, tidy, begin, end, step, met, rooted, hold, before, after, voted, calm };
 })();
 if (typeof module !== 'undefined') module.exports = OPENING;

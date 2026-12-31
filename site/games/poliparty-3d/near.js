@@ -6,7 +6,7 @@ const NEAR = (() => {
   function prGap(b, n) { const seats = B[b.id].pr, q = []; for (let p = 1; p < 4; p++) for (let k = 1; k <= seats; k++) q.push(b.v[p] / k); q.sort((x, y) => y - x); return (q[seats - n] * n - b.v[0]) * SEAT; }
   const place = x => (x.kind === 'pr' ? `比例${B[x.b].name}` : `${P[x.a].name}${x.i + 1}区`), prefs = x => (!x ? [] : x.kind === 'pr' ? B[x.b].prefs : [x.a]);
   function same(x, y) { return !!x && !!y && x.kind === y.kind && (x.kind === 'pr' ? x.b === y.b : x.a === y.a && x.i === y.i); }
-  // 総選挙の後（FOLK.election と STAR.after の後）
+  // 総選挙の後（FOLK.election の後）
   function after(s, r) {
     const used = new Set(), list = [], win = [], free = a => s.folk?.list.find(p => p.a === a && !p.h && p.r > 0 && !used.has(p.i) && !(s.star?.list || []).some(x => x.i === p.i));
     for (const x of [...(r.near || [])].sort((x, y) => x.gap - y.gap)) { if (x.won) { if (x.gap < 3) win.push({ kind: 'smd', a: x.a, i: x.i, gap: votes(x.gap), foe: x.foe }); continue; } if (x.gap > 12) continue; const p = x.star !== null ? s.folk?.list.find(q => q.i === x.star && !q.h) : free(x.a); if (!p) continue; used.add(p.i); list.push({ kind: 'smd', a: x.a, i: x.i, gap: votes(x.gap), foe: x.foe, person: p.i, name: F.card(p).name }); }

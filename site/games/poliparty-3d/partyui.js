@@ -306,7 +306,7 @@ ${way || (r === 'ele' && s.deleg && !s.staff.sec) ? `<div class="sf-give"><p cla
   const READY_LAB = [['known', '知られている'], ['people', '候補者がいる'], ['talk', '話題がある']];
   function next1(before) {
     const s = G.s; if (s.gov || s.over || s.talk || s.offer) return;
-    if (OPENING.first(s)) return H.open('after', { big: true, skin: 'turn', title: '<small>はじめての総選挙を終えて</small>次は、統一地方選', html: () => `${STARUI.result()}<button class="key main huge" data-act="ok"><b>地図に戻る</b></button>`, on: () => H.close() });
+    if (OPENING.first(s)) return; // 次にすることは、秘書の吹き出しが言う
     const up = s.upper.me, all = s.seats + up, goal = GOALS.find(([n]) => (n <= 5 ? all : s.seats) < n) || GOALS[GOALS.length - 1], have = goal[0] <= 5 ? all : s.seats;
     const bef = typeof before === 'number' ? before : s.seats, diff = s.seats - bef, diffText = diff > 0 ? `前回より+${diff}` : diff < 0 ? `前回より−${Math.abs(diff)}` : '前回と同じ';
     const ready = typeof COACH !== 'undefined' && COACH.ready ? COACH.ready(s) : null;
@@ -316,7 +316,7 @@ ${way || (r === 'ele' && s.deleg && !s.staff.sec) ? `<div class="sf-give"><p cla
     if (R.qualified(s)) factsList.push(['政党交付金', `年${H.yen(s.grant || (R.grantOf ? R.grantOf(all, s.share) : 0))}`, s.grant ? '毎年受け取る' : '次の1月から']);
     else factsList.push(['参議院', `${up}議席`, `合わせて${all}人`]);
     const near = typeof NEARUI !== 'undefined' && NEARUI.has(); let at = 0;
-    H.open('after', { big: true, skin: 'turn', title: `<small>選挙を終えて</small>次の目標`, html: () => `${H.facts(factsList)}${near ? NEARUI.block(at) : typeof STARUI !== 'undefined' ? STARUI.result() : ''}<div class="goal"><small>次の目標</small><b>${goal[1]}</b><span>${goal[2]}</span><i><u style="width:${Math.max(3, Math.min(100, have / goal[0] * 100))}%"></u></i><p>いま ${have}<em>あと ${Math.max(0, goal[0] - have)}</em></p></div>${near ? NEARUI.keys(at) : `${readyHtml}<div class="keys"><button class="key gold" data-act="coach"><b>次の手を相談する</b></button><button class="key main" data-act="ok"><b>地図に戻る</b></button></div>`}`, on(act, v) { if (act === 'near') { at = +v; H.sound('tap'); return H.refresh(); } if (act === 'aim') return NEARUI.pick(at); H.close(); if (act === 'coach' && typeof COACHUI !== 'undefined') setTimeout(() => COACHUI.open(), 60); } });
+    H.open('after', { big: true, skin: 'turn', title: `<small>選挙を終えて</small>次の目標`, html: () => `${H.facts(factsList)}${near ? NEARUI.block(at) : ''}<div class="goal"><small>次の目標</small><b>${goal[1]}</b><span>${goal[2]}</span><i><u style="width:${Math.max(3, Math.min(100, have / goal[0] * 100))}%"></u></i><p>いま ${have}<em>あと ${Math.max(0, goal[0] - have)}</em></p></div>${near ? NEARUI.keys(at) : `${readyHtml}<div class="keys"><button class="key gold" data-act="coach"><b>次の手を相談する</b></button><button class="key main" data-act="ok"><b>地図に戻る</b></button></div>`}`, on(act, v) { if (act === 'near') { at = +v; H.sound('tap'); return H.refresh(); } if (act === 'aim') return NEARUI.pick(at); H.close(); if (act === 'coach' && typeof COACHUI !== 'undefined') setTimeout(() => COACHUI.open(), 60); } });
   }
 
   // ---- 1月の比べ。4つの党を1枚で ----

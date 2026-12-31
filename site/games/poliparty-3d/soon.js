@@ -16,7 +16,7 @@ const SOON = (() => {
   function list(s) {
     const b = box(s), out = [], add = (key, kind, name, left, rate, eta, go, fin, goal = null) => { if (eta === null || (eta > 0 && eta <= 16)) out.push({ key, kind, name, left, rate: Math.max(0.03, Math.min(0.99, rate)), eta, go, fin, goal }); };
     const month = (key, name, from, end, go, fin) => { const n = end - s.m; if (n > 0) add(`t:${key}:${end}`, 'time', name, `${n}か月`, (s.m - from) / Math.max(1, end - from), n, go, fin); };
-    if (s.drive?.aide?.till) month('aide', '秘書の研修が終わる', s.drive.aide.till - 3, s.drive.aide.till, 'aide', '秘書の研修が終わりました'); if (s.star?.hunt) month('hunt', '候補者の応募がそろう', s.star.hunt - 1, s.star.hunt, 'star', '候補者の応募がそろいました');
+    if (s.drive?.aide?.till) month('aide', '秘書の研修が終わる', s.drive.aide.till - 3, s.drive.aide.till, 'aide', '秘書の研修が終わりました');
     for (const x of s.bets || []) month(x.id, `${R.BETS[x.id].name}の結果`, x.from, x.end, 'plan', `${R.BETS[x.id].name}の結果が出ました`); for (const x of s.pilots?.run || []) month(`p${x.a}`, `${R.PREFS[x.a].name}の取り組みの結果`, x.end - P.TIME, x.end, `pref:${x.a}`, `${R.PREFS[x.a].name}の取り組みの結果が出ました`);
     if (s.vote - s.m <= 4 && s.lastVote >= -11) month('vote', '総選挙', s.vote - 6, s.vote, 'cal', '');
     for (const [key, get, min, name, left, go, stepBy] of COUNT) { const v = get(s), [lo, hi] = stepBy ? [Math.floor(v / stepBy + 1e-9) * stepBy, (Math.floor(v / stepBy + 1e-9) + 1) * stepBy] : rung(v), k = slope(b.h[key]); if (v < min || hi > 1e8 || (stepBy && hi > 100)) continue; add(key, key, name(hi), left(hi - v), (v - lo) / (hi - lo), k > 0 ? (hi - v) / k : null, go, `${name(hi)}になりました`, hi); }
