@@ -6,22 +6,22 @@ const OPENING = (() => {
   // 1つに1つの考えごと。open 使えるようになる画面と札、at 開く所、t 秘書の言葉、ask 画面の上に出す問い、val これが変わったら、やってみたとみなす
   const offs = s => R.offices(s);
   const PARTY = [
-    { id: 'drive', open: ['drive'], t: '代表の、来月の予定を決めましょう', cta: '予定を決める', val: s => [!!s.drive?.plan, !!s.drive?.auto, s.drive?.last?.m].join() },
-    { id: 'pref', open: ['pref', 'pref:off'], at: ['pref'], t: '支部を、もう1か所置きましょう', cta: '県を選ぶ', ask: 'どの県で仲間を増やしますか。費用も、増える票も、県によってちがいます', val: offs },
-    { id: 'give', open: ['studio', 'studio:give'], at: ['studio', 'give'], t: 'お金を集めてみましょう', cta: '寄付の画面へ', ask: '寄付を呼びかけると、資金が増えます。続けると、集まりにくくなります', val: s => s.last.appeal?.m ?? 0 },
-    { id: 'power', open: ['hq', 'hq:power'], at: ['hq', 'power'], t: '党の力の使い道を決めましょう', cta: '本部へ', ask: '力には限りがあります。何を伸ばしますか', val: s => JSON.stringify(s.eff) },
-    { id: 'plank', open: ['institute', 'institute:plan'], at: ['institute', 'plan'], t: '公約をつくりましょう', cta: '政策の画面へ', ask: '次の総選挙で、何を約束しますか', val: s => (s.planks ? 1 : 0) },
-    { id: 'guild', open: ['guild'], at: ['guild'], t: '団体の話を聞きましょう', cta: '団体の画面へ', ask: 'どの団体の望みを、党の約束にしますか。結ばなくてもかまいません', val: s => s.pacts.length },
-    { id: 'hire', open: ['institute:hire'], at: ['institute', 'hire'], t: '候補者になる人を募りましょう', cta: '公募の画面へ', ask: '人がいないと、支部も候補者も増やせません。何人募りますか', look: 1 },
-    { id: 'bank', open: ['bank'], at: ['bank'], t: 'お金を借りることもできます', cta: '銀行へ', ask: '借りると早く大きくできますが、返済が続きます。借りなくてもかまいません', look: 1 },
-    { id: 'staff', open: ['hq:staff'], at: ['hq', 'staff'], t: '執行部を考えましょう', cta: '執行部の画面へ', ask: 'だれに、どの仕事を任せますか', look: 1 },
-    { id: 'join', open: ['diet', 'diet:pull', 'diet:join'], at: ['diet', 'pull'], t: 'ほかの党の議員と話せます', cta: '国会へ', ask: '入党や合流で、議席を増やせます。だれと組みますか', look: 1, no: s => s.gov },
-    { id: 'deal', open: ['diet:deal', 'diet:fall'], at: ['diet', 'deal'], t: 'ほかの党と、選挙で協力できます', cta: '国会へ', ask: '同じ区で票を分け合わないよう、候補者を譲り合いますか', look: 1, no: s => s.gov },
+    { id: 'drive', open: ['drive'], t: '来月、代表は何をしますか', cta: '予定を決める', val: s => [!!s.drive?.plan, !!s.drive?.auto, s.drive?.last?.m].join() },
+    { id: 'pref', open: ['pref', 'pref:off'], at: ['pref'], t: '支部を、もう1か所増やせます', cta: '県を選ぶ', ask: 'どの県で仲間を増やしますか。費用も、増える票も、県によってちがいます', val: offs },
+    { id: 'give', open: ['studio', 'studio:give'], at: ['studio', 'give'], t: '資金を増やす方法があります', cta: '集め方を見る', ask: '寄付を呼びかけると、資金が増えます。続けると、集まりにくくなります', val: s => s.last.appeal?.m ?? 0 },
+    { id: 'power', open: ['hq', 'hq:power'], at: ['hq', 'power'], t: '党の力を、何に使いますか', cta: '配分を決める', ask: '力には限りがあります。何を伸ばしますか', val: s => JSON.stringify(s.eff) },
+    { id: 'plank', open: ['institute', 'institute:plan'], at: ['institute', 'plan'], t: '有権者に、何を約束しますか', cta: '公約をつくる', ask: '次の総選挙で、何を約束しますか', val: s => (s.planks ? 1 : 0) },
+    { id: 'guild', open: ['guild'], at: ['guild'], t: '党に望みを持つ団体があります', cta: '話を聞く', ask: 'どの団体の望みを、党の約束にしますか。結ばなくてもかまいません', val: s => s.pacts.length },
+    { id: 'hire', open: ['institute:hire'], at: ['institute', 'hire'], t: '候補者になる人を増やせます', cta: '人を募る', ask: '人がいないと、支部も候補者も増やせません。何人募りますか', look: 1 },
+    { id: 'bank', open: ['bank'], at: ['bank'], t: 'お金を借りる手もあります', cta: '借りられる額を見る', ask: '借りると早く大きくできますが、返済が続きます。借りなくてもかまいません', look: 1 },
+    { id: 'staff', open: ['hq:staff'], at: ['hq', 'staff'], t: '仕事を、人に任せられます', cta: '任せる人を選ぶ', ask: 'だれに、どの仕事を任せますか', look: 1 },
+    { id: 'join', open: ['diet', 'diet:pull', 'diet:join'], at: ['diet', 'pull'], t: 'ほかの党の議員を誘えます', cta: '誘える人を見る', ask: '入党や合流で、議席を増やせます。だれと組みますか', look: 1, no: s => s.gov },
+    { id: 'deal', open: ['diet:deal', 'diet:fall'], at: ['diet', 'deal'], t: 'ほかの党と、候補者を譲り合えます', cta: '相手を見る', ask: '同じ区で票を分け合わないよう、候補者を譲り合いますか', look: 1, no: s => s.gov },
   ];
   const RULE = [
-    { id: 'law', open: ['diet', 'law'], go: 'diet', t: '法律を1つ出してみましょう', cta: '国会へ', ask: '何を変えますか。喜ぶ人と、困る人がいます', val: s => Object.keys(s.nation?.laws || {}).length + ':' + JSON.stringify(s.gov?.tried || {}) },
-    { id: 'ind', open: ['ind'], go: 'ind', t: '産業の計画を始めましょう', cta: '県を選ぶ', val: s => (s.industry || []).filter(Boolean).length },
-    { id: 'visit', open: ['visit'], go: 'visit', t: '首脳会談を考えましょう', cta: '相手を選ぶ', val: s => s.gov?.visitAt ?? 0 },
+    { id: 'law', open: ['diet', 'law'], go: 'diet', t: 'どの法律を変えますか', cta: '法案を選ぶ', ask: '何を変えますか。喜ぶ人と、困る人がいます', val: s => Object.keys(s.nation?.laws || {}).length + ':' + JSON.stringify(s.gov?.tried || {}) },
+    { id: 'ind', open: ['ind'], go: 'ind', t: 'どこの産業を伸ばしますか', cta: '県を選ぶ', val: s => (s.industry || []).filter(Boolean).length },
+    { id: 'visit', open: ['visit'], go: 'visit', t: 'どの国の首脳と会いますか', cta: '相手を選ぶ', val: s => s.gov?.visitAt ?? 0 },
   ];
   const ALL = [...PARTY, ...RULE], LES = Object.fromEntries(ALL.map(x => [x.id, x]));
   const on = s => !!s?.open, box = s => { const o = s.open; o.met = o.met || {}; o.got = o.got || []; o.t = o.t ?? 3; return o; };

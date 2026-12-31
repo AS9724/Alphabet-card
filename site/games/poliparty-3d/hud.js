@@ -391,12 +391,12 @@ ${bandHtml}`);
   }
   // 最初の3手。本拠地の県 → 代表の予定 → 時間を進める。1つずつ光らせ、ほかの物は出さない
   const first = () => { const s = G.s, h = s.home; return R.openWhy(s, h) && R.bestPref(s) >= 0 ? R.bestPref(s) : h; }; // 本拠地のすべての区に支部がある県では、次によい県を案内する
-  const GUIDE = [null, () => ({ text: `まず、${first() === G.s.home ? '本拠地の' : ''}${pref(first()).name}に支部を置く`, facts: ['光っている県を押す', '支部が党員と候補者を集める'], cta: `${pref(first()).name}を開く`, go: () => { const a = first(); if (a !== G.s.home) W.go('near', a); P.pref({ area: a }); } }), () => ({ text: '次に、代表の最初の予定を決める', facts: ['街頭演説をすると、党の名前が広まる'], cta: '予定を決める', go: () => DRIVEUI.open() }), () => ({ text: '時間を進める', facts: ['上の三角を押すと、月が進む', '大事な時は止まる'], cta: '時間を進める', go: () => G.pace(1) })];
+  const GUIDE = [null, () => ({ text: `まず、${first() === G.s.home ? '本拠地の' : ''}${pref(first()).name}に支部を置く`, facts: ['光っている県を押す', '支部が党員と候補者を集める'], cta: `${pref(first()).name}を開く`, go: () => { const a = first(); if (a !== G.s.home) W.go('near', a); P.pref({ area: a }); } }), () => ({ text: '次に、代表の最初の予定を決める', facts: ['街頭演説をすると、党の名前が広まる'], cta: '予定を決める', go: () => DRIVEUI.open() }), () => ({ text: '時間を進める', facts: ['上の三角を押すと、月が進む', '大事な時は止まる'], cta: '進める', go: () => G.pace(1) })];
   // 序盤の一本道の案内。いまする事を1つだけ言う。順番は opening.js
   const FIRST = [null,
     () => ({ text: `まず、${pref(first()).name}に支部を置きましょう`, facts: [], cta: `${pref(first()).name}に置く`, go: () => plant(first()) }),
-    () => ({ text: '代表の、来月の予定を決める', facts: [], cta: '予定を決める', go: () => DRIVEUI.open() }),
-    () => { const s = G.s; return { text: OPENING.first(s) && s.lastVote < 0 ? '総選挙へ進みましょう' : OPENING.first(s) && s.m < 3 ? '4月の統一地方選へ進みましょう' : '来月へ進みましょう', facts: [], cta: '再生ボタンを押す', go: () => G.pace(1) }; },
+    () => ({ text: '来月、代表は何をしますか', facts: [], cta: '予定を決める', go: () => DRIVEUI.open() }),
+    () => { const s = G.s; return { text: OPENING.first(s) && s.lastVote < 0 ? '準備ができました。2月は総選挙です' : OPENING.first(s) && s.m < 3 ? '次は、4月の統一地方選です' : '今月の用事は済みました', facts: [], cta: '進める', go: () => G.pace(1) }; },
     () => ({ text: `2月は総選挙。${G.s.open?.at === undefined ? '' : pref(G.s.open.at).name + 'で'}立つ人を1人決めましょう`, facts: [], cta: '3人に会う'.replace('3', STAR.box(G.s).pool.length), go: () => STARUI.pool() }),
     () => { const x = OPENING.cur(G.s); return x && { text: x.t, facts: [], cta: x.cta, go: () => { if (x.id === 'drive') return DRIVEUI.open(); if (x.go) return GOVUI.go(x.go); if (x.id === 'pref') return P.pref({ area: first() }); visit(...x.at); } }; }];
   // 案内は、どの手が先でも進む。3か月たつか、支部を2つ増やすか、総選挙を終えたら必ず終わる。保存から再開しても、党のいまの形から決め直す
