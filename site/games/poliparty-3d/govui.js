@@ -73,14 +73,15 @@ const GOVUI = (() => {
   }
   function cabinet() {
     if (!G.s.gov) return; U.more = false; open('cab', '首相官邸', () => {
-      const s = G.s, v = s.gov; if (!v) return ''; if (U.more) return more(); const p = V.outlook(s), st = V.stock(s), h = v.spare && !v.spare.done && !v.first ? v.spare : null, tax = V.why(s, 'tax'), W = woes(s), sat = V.session(s), away = 12 - s.m + (v.visitAt ?? -99), pil = V.pillar(s), k = s.m % 12;
+      const s = G.s, v = s.gov; if (!v) return ''; if (U.more) return more(); const p = V.outlook(s), st = V.stock(s), h = v.spare && !v.spare.done && !v.first ? v.spare : null, tax = V.why(s, 'tax'), L1 = OPENING.on(s), W = L1 ? [] : woes(s), sat = V.session(s), away = 12 - s.m + (v.visitAt ?? -99), pil = V.pillar(s), k = s.m % 12;
       // アイコンと短い名前だけの一覧。いま選べない物には、選べる月だけを添える。先にすることを1つだけ光らせる
       const list = []; let lit = false; const tile = (a, art, name, o = {}) => { const hot = o.hot && !lit; lit = lit || hot; list.push(btn(a, `${ic(art)}<b>${name}</b>${o.wait ? `<small>${o.wait}か月後</small>` : o.now ? `<small>${o.now}</small>` : ''}`, { v: o.v, c: 'tile' + (hot ? ' hot' : ''), off: !!o.wait })); };
       if (!pil) tile('pillar', 'bank', '政権の柱', { hot: v.first || (v.due === null && !st && !h) });
       if (h) tile('spare', 'coin', '税収の使い道', { hot: 1 }); else tile('budget', 'money', v.first && v.due !== null ? '補正予算' : '予算', v.due !== null ? { hot: 1 } : { wait: dec(s) || 12 });
       if (st) tile('put', 'road', '大きな事業', { hot: 1, v: 'build' });
-      tile('diet', 'ken', '法律', sat ? {} : { wait: (9 - k + 12) % 12 }); tile('put', 'factory', '産業', { v: 'ind' }); tile('visit', 'hand', '首脳会談', away <= 0 ? {} : { wait: away });
-      if (pil) tile('pillar', 'bank', '政権の柱'); if (V.vows(s).length) tile('vows', 'book', '約束'); tile('more', 'graph', '国のようす'); if (!V.dissolveWhy(s)) tile('dissolve', 'vote', '解散');
+      const may = x => OPENING.can(s, x);
+      if (may('law')) tile('diet', 'ken', '法律', sat ? {} : { wait: (9 - k + 12) % 12 }); if (may('ind')) tile('put', 'factory', '産業', { v: 'ind' }); if (may('visit')) tile('visit', 'hand', '首脳会談', away <= 0 ? {} : { wait: away });
+      if (pil) tile('pillar', 'bank', '政権の柱'); if (V.vows(s).length) tile('vows', 'book', '約束'); if (!L1) tile('more', 'graph', '国のようす'); if (!L1 && !V.dissolveWhy(s)) tile('dissolve', 'vote', '解散');
       const cell = (key, name, x) => q(key, `<small>${name}</small><b>${x}</b>`, 'cell');
       return `<section class="cbnow">${dial(v.approve)}<div class="cells">${cell('tax', '税収', `${Math.round(tax.total)}兆円`)}${cell('rate', '金利', `${yen(s.nation.rate)}%`)}<div class="cell"><small>産業の成功率</small><b>${pc(p)}</b></div><div class="cell"><small>政権の柱</small><b>${pil ? pil.name : 'まだ'}</b></div></div></section>
       ${W.length ? `<section class="cbwoe"><ul>${cureRow(s, W[0])}</ul></section>` : ''}<section class="cbtile">${list.join('')}</section>`;
@@ -160,7 +161,7 @@ const GOVUI = (() => {
   const inds = Object.keys(V.KIND), room = s => Math.max(0, V.slots(s) - V.running(s).length);
   function putMode(how, at) { // at=[産業, 県] 秘書のすすめ。その計画を選んだ状態で開く
     const s = G.s; if (putting || !s.gov || (how !== 'ind' && !V.stock(s))) return; HUD.close(); W.go('japan'); W.hideFlags = true; document.body.classList.add('gvputting');
-    putting = { tab: how === 'ind' ? 'plan' : 'work', k: at?.[0] ?? null, a: at?.[1] ?? null, held: !G.modal, el: document.createElement('div') }; if (putting.held) G.modal = true; putting.el.id = 'gvput'; layer.append(putting.el); // 選んでいる間は時間を止める
+    if (how === 'ind') OPENING.met(G.s, 'ind'); putting = { tab: how === 'ind' ? 'plan' : 'work', k: at?.[0] ?? null, a: at?.[1] ?? null, held: !G.modal, el: document.createElement('div') }; if (putting.held) G.modal = true; putting.el.id = 'gvput'; layer.append(putting.el); // 選んでいる間は時間を止める
     putting.el.addEventListener('click', e => { const w = e.target.closest('[data-gw]'); if (w) return reason(w); const b = e.target.closest('[data-p]'); if (!b) return; const [f, x] = b.dataset.p.split(':'), P = putting; HUD.sound?.('tap');
       if (f === 'k') { P.k = x; P.a = null; } if (f === 'a') return putAt(+x); if (f === 'no') P.a = null; if (f === 'end') return putEnd(); if (f === 'go') { const [t, a] = x.split(','), w = G.gov('plan', +a, t); if (w) P.note = w; else { HUD.sound?.('build'); P.a = null; HUD.float(+a, 0, 0, `${V.KIND[t].name}を始めました`, 'good'); } }
       if (f === 'law') { putEnd(); return setTimeout(() => diet(x), 40); } if (f === 'work') { const o = workNow()?.opts[+x]; if (!o) return; if (!G.gov('choose', 0, +x)) { HUD.sound?.('build'); P.a = null; HUD.float(o.a, 0, 0, effect(o), 'good'); if (!V.stock(G.s)) return setTimeout(putEnd, 900); } } putDraw(); });
@@ -342,7 +343,7 @@ const GOVUI = (() => {
     const v = s.gov; if (!v) { if (s.offer) return ['offer', 'team', '連立の誘い', 1]; if (s.ally && !s.seat) return ['seat', 'seat', '担当の分野を選ぶ', 1]; if (V.standOwed(s)) return ['owed', 'ken', '約束の法案を選ぶ', 1]; if (s.turn) return null; if (!R.ui?.turn && R.standWhy && !R.standWhy(s)) return ['stand', 'money', '予算の審議', 1]; return s.seats && V.session(s) && s.m - (s.moved ?? -9) >= 4 ? ['propose', 'ken', '法案を出す', 0] : null; }
     if (v.revolt) return ['revolt', 'vote', V.hold(s) >= V.MAJ ? '退陣を求める声' : '不信任案', 1]; if (v.crisis) return ['crisis', v.crisis.id, V.CRISES.find(c => c.id === v.crisis.id).name, 1]; if (!v.pillar && (v.first || v.due === null)) return ['pillar', 'home', '政権の柱を決める', 1]; if (v.due !== null) return v.spare && !v.spare.done && !v.first ? ['spare', 'coin', '税収の使い道', 1] : ['budget', 'money', v.first ? '補正予算を組む' : '予算を組む', 1]; if (v.review) return ['review', 'ken', '法律の見直し', 1]; if (G.s.side) return ['side', 'ken', '政策の反動', 1]; if (V.stock(s)) return ['put', 'road', '大きな事業の場所', 1];
     if (!v.pillar) return ['pillar', 'home', '政権の柱を決める', 1];
-    if (V.upperOn(s) && s.upAid !== Math.floor(s.m / 36) && s.cash >= V.AID) return ['up3', 'horn', '参院選に備える', 0]; if (V.running(s).length < V.slots(s)) return ['ind', 'factory', '産業の計画', 0]; if (V.days(s) >= 45) return ['diet', 'vote', '法律を出す', 0]; if (!V.dissolveWhy(s) && s.vote - s.m < 14) return ['dissolve', 'seat', `任期あと${s.vote - s.m}か月`, 0]; return null; }
+    if (OPENING.on(s)) return null; if (V.upperOn(s) && s.upAid !== Math.floor(s.m / 36) && s.cash >= V.AID) return ['up3', 'horn', '参院選に備える', 0]; if (V.running(s).length < V.slots(s)) return ['ind', 'factory', '産業の計画', 0]; if (V.days(s) >= 45) return ['diet', 'vote', '法律を出す', 0]; if (!V.dissolveWhy(s) && s.vote - s.m < 14) return ['dissolve', 'seat', `任期あと${s.vote - s.m}か月`, 0]; return null; }
   function gauge() {
     const s = G.s, g = $('#gvg'); if (!g || !s) return; const n = next(); g.hidden = (!s.gov && !n) || G.night || !!putting || !!scene || s.called || !!s.over; if (g.hidden) return; const a = s.gov ? Math.round(s.gov.approve) : null, c = a >= 50 ? 'var(--leaf)' : a >= 30 ? 'var(--gold)' : 'var(--red)', k = `${a},${n}`; if (g._k === k) return; g._k = k;
     g.innerHTML = `${a === null ? '' : `<button data-g="cab" class="ring" style="--p:${a};--c:${c}" aria-label="内閣支持率 ${a}%。官邸を開く"><b>${a}</b><small>内閣<br>支持率</small></button>`}${n ? `<button data-g="${n[0]}" class="nx ${n[3] ? 'hot' : ''}">${ic(n[1])}<span>${n[2]}</span></button>` : ''}`;

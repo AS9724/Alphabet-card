@@ -196,3 +196,6 @@
 @media(max-width:759px){#ui #title:not([data-step="0"]) .cover h2{font-size:21px;margin:3px 0 0}#ui .tl-lead{font-size:14px;margin-bottom:3px}#ui .tl-flags button{min-height:0;padding:11px 12px}#ui .tl-flags b{font-size:15px}#ui .tl-home,#ui .tl-name{padding:12px 13px 13px;border-radius:20px}#ui .tl-info{min-height:70px;padding:7px 12px}}
 @media(min-width:760px){#title[data-step="1"] .choose{bottom:auto;top:calc(210px + var(--st))}#title[data-step="2"] .choose,#title[data-step="3"] .choose{bottom:auto;top:calc(210px + var(--st))}}
 @media(min-width:760px) and (max-height:620px){#title:not([data-step="0"]) .choose{top:auto;bottom:12px}#title:not([data-step="0"]) .cover{top:10px;padding-block:8px}}
+
+/* 開票の速さ。再生ボタンと同じ記号 */
+.tempo{position:absolute;left:50%;bottom:calc(22px + var(--sb));translate:-50% 0;pointer-events:auto;background:#16233af2;padding:6px}.tempo.tape button{width:60px;height:46px}.tempo.in{position:static;translate:none;width:max-content;margin:12px auto 0;background:var(--mist);padding:4px}#ui .tempo.in button:not(.on){color:#4a5b70}#ui .tempo.in button{height:44px}#ui .tempo.in button.on{background:#fff;box-shadow:0 1px 4px #16233a33}

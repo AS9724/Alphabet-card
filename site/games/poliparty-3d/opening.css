@@ -1,5 +1,6 @@
 /* 序盤の一本道 */
 #medal:empty{display:none!important}
+@media(max-width:759px){.opn #medal{right:auto;gap:4px;padding:7px 10px 6px}}
 .g4 #medal,.g4 .lens,.g4 #foot .layers{display:none!important}
 .g4 #advice .adv-go,.g5 #advice .adv-go,.g3 #advice .adv-go,.g5 #medal .fresh{position:relative;animation:lit 1.3s ease-in-out infinite}
 .g4 #top .tape button{opacity:.55;filter:saturate(.65)}
@@ -10,10 +11,12 @@
 #ui .op-way>button{grid-template-columns:minmax(0,1fr) auto}
 #ui .op-pick>button.on,#ui .op-way>button.on{border-color:#0fa06f;background:#e4f5ed}
 #ui .op-pick .av{--s:52px;grid-row:1/3}#ui .op-pick b,#ui .op-way b{font-size:17px;color:var(--ink)}#ui .op-pick b small,#ui .op-way b small{display:block;font-size:14px;font-weight:500;color:var(--sub);margin-top:2px}#ui .op-pick span:last-child{grid-column:2;font-size:14px;font-weight:700;color:#0a7a54}#ui .op-way em{font-style:normal;font-size:14px;font-weight:700;color:var(--ink)}
-.opn #pan .desk,.opn #pan[data-id=pref] .future{display:none!important}
+.opn #pan[data-id=pref] .future{display:none!important}
 #ui .op-pick button b small,#ui .op-way button b small{margin:2px 0 0;padding:0}
 .op-won{margin:4px 0 12px;text-align:center}.op-won b{display:block;font-size:30px;color:#0a7a54}.op-won span{font-size:14px;color:var(--sub)}
 .tl-say{margin:0 0 8px;font-size:14px;color:var(--sub)}.tl-say b{margin-right:8px;color:var(--ink)}
 /* 選択肢は名前だけ。説明は、選んだ物だけに出す */
 #ui .tt-opt{min-height:52px;justify-content:center}.tt.two .tt-opt:not(.wide){min-height:64px!important}#ui .tt-one{display:grid;margin:0}
 #ui .op-pick>button:not(.on) b{grid-row:1/3}
+/* いま考えること。教えている画面の上に、問いを1つだけ置く */
+#ui .op-ask{margin:0 16px 10px;padding:10px 14px;border-radius:14px;background:#fff1cf;font-size:15px;font-weight:700;line-height:1.5;color:var(--ink)}#ui .op-ask small{display:block;font-size:13px;color:#8a5a00}

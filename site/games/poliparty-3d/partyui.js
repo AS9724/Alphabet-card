@@ -107,7 +107,7 @@ const PARTYUI = (() => {
   const TK = { local: 'elec', upper: 'elec', spot: 'elec', budget: 'diet', issue: 'diet', june: 'diet', rescue: 'alert', fund: 'alert', rift: 'alert' }; // 出来事の種類（hud.js の KIND）
   function turn() {
     const s = G.s; if (!s.turn || H.busy()) return; let v = names(R.turnView(s)), k = v.pick ? 'go' : null, back = 0; const id = s.turn.id ?? s.turn.m, small = innerWidth < 760, W = WORLD; pick = v.pick ? [...v.pick.best] : [];
-    if (v.key === 'local' && OPENING.on(s)) return local1(v, id);
+    if (v.key === 'local' && OPENING.first(s)) return local1(v, id);
     let last = v; const view = () => (last = s.turn ? names(R.turnView(s, v.pick && pick.length === v.pick.n ? pick : undefined)) : last), close = () => { ask = null; if (v.pick) G.emit('change'); if (G.s.turn && (G.s.turn.id ?? G.s.turn.m) === id) put0 = id; };
     const on = (act, x) => {
       if (act === 'k') { k = x; H.refresh(); } if (act === 'add') take(+x); if (act === 'drop') { pick = pick.filter(a => a !== +x); H.refresh(); }
@@ -306,7 +306,7 @@ ${way || (r === 'ele' && s.deleg && !s.staff.sec) ? `<div class="sf-give"><p cla
   const READY_LAB = [['known', '知られている'], ['people', '候補者がいる'], ['talk', '話題がある']];
   function next1(before) {
     const s = G.s; if (s.gov || s.over || s.talk || s.offer) return;
-    if (OPENING.on(s)) return H.open('after', { big: true, skin: 'turn', title: '<small>はじめての総選挙を終えて</small>次は、統一地方選', html: () => `${STARUI.result()}<button class="key main huge" data-act="ok"><b>地図に戻る</b></button>`, on: () => H.close() });
+    if (OPENING.first(s)) return H.open('after', { big: true, skin: 'turn', title: '<small>はじめての総選挙を終えて</small>次は、統一地方選', html: () => `${STARUI.result()}<button class="key main huge" data-act="ok"><b>地図に戻る</b></button>`, on: () => H.close() });
     const up = s.upper.me, all = s.seats + up, goal = GOALS.find(([n]) => (n <= 5 ? all : s.seats) < n) || GOALS[GOALS.length - 1], have = goal[0] <= 5 ? all : s.seats;
     const bef = typeof before === 'number' ? before : s.seats, diff = s.seats - bef, diffText = diff > 0 ? `前回より+${diff}` : diff < 0 ? `前回より−${Math.abs(diff)}` : '前回と同じ';
     const ready = typeof COACH !== 'undefined' && COACH.ready ? COACH.ready(s) : null;

@@ -25,7 +25,7 @@
 #ui .rs-party{padding:12px 16px;border-radius:16px;background:#e6f6ef}.rs-party>b{font:900 18px/1.4 var(--big);color:#0b7d59}#ui .rs-party p{margin:2px 0 6px;font-size:14px}.rs-party ul{margin:0;padding:0;list-style:none;display:grid;gap:5px;font-size:14px;line-height:1.45}.rs-party li b{display:block;font-size:14px}
 @media(max-width:759px) and (max-height:900px){#ui .note.tall{display:none}.pan[data-id=coach] .kind{min-height:30px}.decide{padding:7px 16px 12px}}
 .facts3:not(.four):has(>:nth-child(2):last-child){grid-template-columns:1fr 1fr!important}
-@media(max-width:759px){body:has(.verdict) #ui #face{top:auto!important;bottom:calc(var(--verdict,240px) + 22px + var(--sb))!important}}
+@media(max-width:759px){body:has(.tempo:not(.in)) #ui #face{top:auto!important;bottom:calc(86px + var(--sb))!important}body:has(.verdict) #ui #face{top:auto!important;bottom:calc(var(--verdict,240px) + 22px + var(--sb))!important}}
 @media(min-width:900px) and (max-height:920px){#ui .pan.big[data-id=coach]{width:min(880px,calc(100vw - 24px))}[data-id=coach] .co-moves{display:grid!important;grid-template-columns:repeat(3,1fr);gap:10px}}
 @media(max-height:840px){.pan[data-id=ballot] .kind{min-height:28px;padding-block:3px}.pan.big[data-id=ballot] header{padding-block:4px 0;min-height:44px}}
 /* 執行部の枠と、次の枠までの道のり */
