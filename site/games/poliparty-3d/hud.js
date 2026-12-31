@@ -169,6 +169,7 @@ const HUD = (() => {
   // 日本全体の眺めで、指の近くに県が2つ以上ある時は、名前を並べて選んでもらう
   const tap = { x: 0, y: 0, touch: false }; let asked = null;
   function pick(h) {
+    if (h?.kind === 'nagata' && OPENING.on(G.s) && OPENING.step(G.s) === 'branch') { const [a, d] = R.PREFS.map((_, a) => { const q = W.toScreen(W.anchor[a]); return [a, Math.hypot(q.x - tap.x, q.y - tap.y)]; }).sort((x, y) => x[1] - y[1])[0]; h = d < 60 ? { kind: 'land', area: a } : null; } // 支部を置く県を選ぶ間は、国会の建物より近くの県をとる
     if (tap.touch && !night && G.view.level === 'japan' && pan?.near !== false && (!pan || !pan.big) && (!h || (h.kind === 'land' && !h.flag))) {
       const l = R.PREFS.map((_, a) => { const q = W.toScreen(W.anchor[a]); return { a, d: a === h?.area ? 0 : Math.hypot(q.x - tap.x, q.y - tap.y) }; }).filter(x => x.d < 30 && (!pan?.areas || pan.areas.includes(x.a))).sort((x, y) => x.d - y.d).slice(0, 6).map(x => x.a);
       if (l.length > 1) return nearby(l, a => picked({ kind: 'land', area: a })); if (l.length && pan?.areas) h = { kind: 'land', area: l[0] };
@@ -273,11 +274,18 @@ const HUD = (() => {
     const s = G.s, p = (s.folk?.list || []).filter(q => q.a === a && !q.h).sort((q, w) => w.i - q.i)[0], c = p && FOLK.card(p), one = v => (v < 0.1 && v > 0 ? '0.1%未満' : `${v.toFixed(1)}%`), row = (k, w, v) => `<div><dt>${k}</dt><dd>${w}　から<b>${v}</b></dd></div>`, w = R.openWhy(s, a);
     return `<div class="new-off"><h3>${pref(a).name}に支部が${x.n > 1 ? `${x.n}か所` : ''}できました</h3>${c ? `<div class="hd">${FACES.html(c.name)}<div><b>支部長　${esc(c.name)}</b><span>元・${esc(c.job)}。次の総選挙に立つ</span></div></div>` : ''}<dl>${row('支部', `${x.was.off}か所`, `${x.now.off}か所`)}${row('小選挙区の票', one(x.was.sm), one(x.now.sm))}${row('比例の票', one(x.was.pr), one(x.now.pr))}</dl><p class="note">党員は毎月増え、育つと支部1つで約${Math.round(R.unit(s, a).members || 0).toLocaleString()}人になる</p><div class="keys">${key('more', 0, 'もう1か所置く', w || '', { off: w, cls: 'plain' })}${key('fin', 0, s.guide ? '次へ' : '地図に戻る', '', { cls: 'main' })}</div></div>`;
   }
+  // はじめての支部。県を1つ選んで置くだけ。数字の読みは後から
+  function plant(a) {
+    const s = G.s, why = R.openWhy(s, a), q = R.PREFS[a]; let sent = false;
+    API.open('plant', { big: true, skin: 'turn', title: '<small>最初の支部</small>' + q.name, html: () => `<p class="lead">${a === s.home ? '党の本拠地です。' : ''}ここで、総選挙に立つ人を探します。</p>${key('go', 0, `${q.name}に支部を置く`, why || yen(R.openCost(a)), { off: why, cls: 'main huge' })}${key('map', 0, 'ほかの県を見る', '', { cls: 'plain' })}`,
+      on(act) { if (act === 'map') { API.close(); return W.go('japan'); } if (act !== 'go' || sent) return; sent = true; const w = G.root(a); if (w) { sent = false; return wire(w, 'bad'); } API.sound('build'); API.close(); } });
+  }
   const P = {
     // 野党の時の官邸。与党になると政権担当の盤に替わる
     cabinet() { API.open('cabinet', { ...opts('cabinet', 'cabinet', '<small>内閣の仕事場</small>総理大臣官邸'), html() { const s = G.s, more = R.C.MAJ - s.seats - alliance(); return `<div class="sum"><span>${more > 0 ? '過半数まであと' : '過半数を超えた議席'}</span>${reel(Math.abs(more))}</div><div class="cab">${groove(s.seats, Math.round(R.plan(s, 0, 0).seats))}</div><p>いまの政権　<b>${(s.ruling || []).map(k => R.RIVALS[k].name).join('・')}</b></p>`; } }); },
     // 県。隣の県を押すと、盤は開いたまま中身だけ替わる
     pref(h) {
+      if (OPENING.step(G.s) === 'branch') return plant(h.area);
       if (pan?.id === 'pref') { pan.go(h.area); pan.at = W.anchor[h.area]; aim.until = now() + 900; W.select?.(h.area); return API.refresh(); }
       let a = h.area, n = 1, tab = 'off', sure = false, plan = null, made = null; const max = () => clamp(Math.min(pref(a).n - G.s.p[a].me.off, Math.floor(G.s.people), Math.floor(G.s.cash / R.openCost(a))), 1, 30); W.select?.(a);
       API.open('pref', { skin: 'lot', at: W.anchor[a], go: x => { a = x; n = 1; sure = false; plan = null; made = null; }, close: () => W.select?.(null), title: () => `<small>${R.BLOCKS[pref(a).block].name === pref(a).name ? '' : R.BLOCKS[pref(a).block].name + '　'}小選挙区${pref(a).n}</small>${pref(a).name}`,
@@ -366,7 +374,7 @@ ${bandHtml}`);
     if (mode === 3 && !hasInd()) mode = 0;
     const far = G.view.level === 'japan', maxMode = hasInd() ? 3 : 2;
     draw($('foot'), `<button class="globe ${far ? 'far' : ''}" aria-label="${far ? '本拠地へ' : '日本全体へ'}" data-hud="${far ? 'home' : 'japan'}">${far ? IC.hq : IC.japan}<span>${far ? '本拠地' : '日本全体'}</span></button>${G.view.level === 'nagata' ? '' : `<button class="layers ${mode ? 'on' : ''}" data-hud="lens" aria-expanded="${lensOn}" aria-label="地図の見方"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></button>${!lensOn ? (mode ? `<span class="lens-now">${VIEWS[mode][0]}</span>` : '') : `<div class="lens">${VIEWS[mode][1] ? `<p>${VIEWS[mode][1]}</p>` : ''}<div><b>${VIEWS[mode][0]}</b>${slide('mode', mode, 0, maxMode, 1, '地図の見方', 'notch')}</div></div>`}`}`);
-    draw($('medal'), [['diet', '国会'], ['cabinet', '官邸'], ['hq', '本部'], ['bank', '銀行'], ['studio', '発信'], ['guild', '団体'], ['institute', '政策']].filter(([k]) => (OPENING.on(G.s) ? OPENING.can(G.s, k) : G.s.guide !== 2 || k === 'hq')).map(([k, t]) => `<button data-hud="visit" data-v="${k}" class="${OPENING.on(G.s) && OPENING.step(G.s) === 'see' && OPENING.fresh(G.s) === k ? 'fresh' : ''}"><i>${IC[k]}</i><span>${t}</span></button>`).join(''));
+    document.body.classList.toggle('opn', OPENING.on(G.s)); draw($('medal'), [['diet', '国会'], ['cabinet', '官邸'], ['hq', '本部'], ['bank', '銀行'], ['studio', '発信'], ['guild', '団体'], ['institute', '政策']].filter(([k]) => (OPENING.on(G.s) ? OPENING.can(G.s, k) : G.s.guide !== 2 || k === 'hq')).map(([k, t]) => `<button data-hud="visit" data-v="${k}" class="${OPENING.on(G.s) && OPENING.step(G.s) === 'see' && OPENING.fresh(G.s) === k ? 'fresh' : ''}"><i>${IC[k]}</i><span>${t}</span></button>`).join(''));
   }
   // ---- 秘書官のメモ。答えではなく、判断の材料を1件だけ ----
   // 予想と結果の差が、どこから来たか。いちばん大きい所を1行で
@@ -386,16 +394,16 @@ ${bandHtml}`);
   // 序盤の一本道の案内。いまする事を1つだけ言う。順番は opening.js
   const SEE = { hq: ['党本部が使えるようになりました', '地方、発信、団体、政策のどれに力を入れるかを決める', '党本部へ'], studio: ['お金の集め方が増えました', '「発信」で寄付を呼びかけ、「銀行」で借りられる', '寄付の画面へ'], institute: ['公約を発表できるようになりました', '次の選挙で訴えることを、自分で選ぶ', '政策の画面へ'] };
   const FIRST = [null,
-    () => ({ text: `4月は統一地方選。${first() === G.s.home ? '本拠地の' : ''}${pref(first()).name}に支部を増やす`, facts: ['支部が、地方選に立つ人を集める', '光っている県を押す'], cta: `${pref(first()).name}を開く`, go: GUIDE[1]().go }),
-    () => ({ text: '代表の、来月の予定を決める', facts: ['街頭演説や番組への出演で、党の名前を広める'], cta: '予定を決める', go: () => DRIVEUI.open() }),
-    () => { const s = G.s, n = OPENING.picked(s), t = s.lastVote < 0 ? ['候補者が決まりました。投票日へ進みましょう', `立つ人 ${n}人`] : s.m < 2 ? ['4月の統一地方選へ進みましょう', '3月に、どの県に力を入れるかを決める'] : s.m < 3 ? ['4月、投票日へ進みましょう', '結果は県ごとに出る'] : ['来月へ進みましょう', '新しい月には、できることが1つ増える']; return { text: t[0], facts: [t[1], '上の再生ボタンを押すと、月が進む'], cta: '再生ボタンを押す', go: () => G.pace(1) }; },
-    () => ({ text: '2月に総選挙があります。だれが立つかを決めましょう', facts: [`${STAR.box(G.s).pool.length}人が、立候補したいと話しています`], cta: '3人に会う'.replace('3', STAR.box(G.s).pool.length), go: () => STARUI.pool() }),
-    () => { const k = OPENING.fresh(G.s), t = SEE[k]; return { text: t[0], facts: [t[1]], cta: t[2], go: () => visit(k) }; }];
+    () => ({ text: `まず、${pref(first()).name}に支部を置きましょう`, facts: [], cta: `${pref(first()).name}に置く`, go: () => plant(first()) }),
+    () => ({ text: '代表の、来月の予定を決める', facts: [], cta: '予定を決める', go: () => DRIVEUI.open() }),
+    () => { const s = G.s; return { text: s.lastVote < 0 ? '総選挙へ進みましょう' : s.m < 3 ? '4月の統一地方選へ進みましょう' : '来月へ進みましょう', facts: [], cta: '再生ボタンを押す', go: () => G.pace(1) }; },
+    () => ({ text: `2月は総選挙。${G.s.open?.at === undefined ? '' : pref(G.s.open.at).name + 'で'}立つ人を1人決めましょう`, facts: [], cta: '3人に会う'.replace('3', STAR.box(G.s).pool.length), go: () => STARUI.pool() }),
+    () => { const k = OPENING.fresh(G.s), t = SEE[k]; return { text: t[0], facts: [], cta: t[2], go: () => visit(k) }; }];
   // 案内は、どの手が先でも進む。3か月たつか、支部を2つ増やすか、総選挙を終えたら必ず終わる。保存から再開しても、党のいまの形から決め直す
   const START = 2; function guideNow() { const s = G.s; if (OPENING.on(s)) return steps({ pick: 4, go: 3, branch: 1, drive: 2, see: 5 }[OPENING.step(s, G.speed > 0)] || 0); if (!s?.guide) return; const d = s.guided || {}; steps(s.m >= 3 || R.offices(s) >= START + 2 || s.lastVote > 0 || s.called || s.gov || s.over || d.time ? 0 : !d.open && R.offices(s) <= START ? 1 : !d.eff ? 2 : 3); }
   const guided = k => { if (OPENING.on(G.s)) { OPENING.met(G.s, { open: 'branch', eff: 'drive' }[k] || k); return guideNow(); } if (!G.s.guide) return; G.s.guided = { ...(G.s.guided || {}), [k]: 1 }; guideNow(); };
   const steps = n => { if ((G.s.guide || 0) === n) return; G.s.guide = n; hinted = null; if (!title && !night) { side(); advise(); } };
-  function lead() { guideNow(); const n = !title && !night && G.s?.guide || 0; for (const i of [1, 2, 3, 4, 5]) document.body.classList.toggle('g' + i, n === i); if (n === 1 && !pan) { const q = W.toScreen(W.anchor[first()]); $('beacon').hidden = !q.ok; $('beacon').style.transform = `translate(${q.x}px,${q.y}px)`; } else $('beacon').hidden = true; }
+  function lead() { guideNow(); const n = !title && !night && G.s?.guide || 0; for (const i of [1, 2, 3, 4, 5]) document.body.classList.toggle('g' + i, n === i); if (n === 1 && !pan && !OPENING.on(G.s)) { const q = W.toScreen(W.anchor[first()]); $('beacon').hidden = !q.ok; $('beacon').style.transform = `translate(${q.x}px,${q.y}px)`; } else $('beacon').hidden = true; }
   function hint() {
     if (G.s.turn && PU()) return { text: `${R.turnView(G.s).title}　答え待ち`, facts: ['答えるまで時間は進まない'], go: () => PARTYUI.turn() };
     if (OPENING.on(G.s)) return FIRST[G.s.guide]?.() || null; if (G.s.guide) return GUIDE[G.s.guide]();
@@ -447,7 +455,7 @@ ${bandHtml}`);
   let moved = 0; function tally(e) { const s = G.s, mine = s.p[e.area].me.off; hop(W.anchor[e.area], '党員 −25%', 'bad'); if (s.gov && mine < R.offices(s) * 0.12) { moved++; return; } API.sound('bad'); wire(`${pref(e.area).name}で党の不祥事。党員が減りました`, 'bad', at(e.area)); }
   function yearly() { if (G.s.m % 12 || !moved) return; wire(`この1年、支部の不祥事は${moved}件。いま支部${R.offices(G.s)}か所`, '', () => visit('hq', 'face')); moved = 0; }
   // 解散のような大きな知らせ。時間を止めて新聞の1面で出す
-  function herald(head, text) { const p = G.speed; G.pace(0); API.sound('don'); API.open('herald', { big: true, fixed: true, skin: 'news', title: '速報', html: `<h3>${head}</h3><p class="lead">${text}</p><div class="facts"><div>${reel(Math.round(seatsOf(G.s)))}<span>いまの予想議席</span></div><div>${reel(yen(G.s.cash))}<span>手元の資金</span></div></div>${key('ok', 0, '選挙の準備に入る', '候補者を立てる費用も必要です', { cls: 'main huge' })}`, on(act) { if (act === 'ok') { API.close(); G.pace(Math.min(1, p)); } } }); }
+  function herald(head, text) { const p = G.speed; G.pace(0); API.sound('don'); API.open('herald', { big: true, fixed: true, skin: 'news', title: '速報', html: `<h3>${head}</h3><p class="lead">${text}</p><div class="facts"><div>${reel(Math.round(seatsOf(G.s)))}<span>いまの予想議席</span></div><div>${reel(yen(G.s.cash))}<span>手元の資金</span></div></div>${key('ok', 0, '選挙の準備に入る', '', { cls: 'main huge' })}`, on(act) { if (act === 'ok') { API.close(); G.pace(Math.min(1, p)); } } }); }
   // 毎月の収入は、上の資金の数字が増える動きだけにする（出来事の硬貨は acted で出す）
   function month() {
     yearly(); if (title || night || pan) return; bump();
@@ -493,13 +501,11 @@ ${key('go', 0, '投票へ', p.cost > s.cash ? '資金が足りず、できる範
   }
   // はじめての総選挙。決めるのは、選挙の活動にかけるお金だけ
   function ballot1() {
-    const s = G.s, zero = R.PREFS.map(() => 0); let b = null, sent = false; blitz = 0;
+    const s = G.s, zero = R.PREFS.map(() => 0); let sent = false; blitz = 0;
     API.open('ballot', { big: true, fixed: true, skin: 'ballot', title: '<small>2月</small>はじめての総選挙', html() {
-      const O = STAR.odds(s), L = STAR.box(s).list, rest = R.offices(s) - L.length, p = R.plan(s, zero, b || 0);
-      return `<div class="st-list op-run">${L.map(x => { const q = STAR.person(s, x.i); return `<span>${FACES.html(q.name)}<b>${esc(q.name)}<small>${pref(x.a).name}</small></b><em>当選の見込み<b>${pct(O[x.i]?.p || 0)}</b></em></span>`; }).join('')}</div>${rest > 0 ? `<p class="note">ほかに、支部長が${rest}人立つ</p>` : ''}
-<p class="lead">選挙の活動に、いくらかけますか</p><div class="cars">${R.BLITZ.map(k => { const c = R.plan(s, zero, k).cost; return `<button data-act="blitz" data-v="${k}" class="${k === b ? 'on' : ''}" aria-pressed="${k === b}" ${c > s.cash ? 'disabled' : ''}><span>${['なし', '少し', '中くらい', '多め'][k]}</span><small>${k ? yen(R.blitzCost(s, k)) : '0円'}</small></button>`; }).join('')}</div>${facts([['使うお金', yen(p.cost), '候補者の費用を含む'], ['選挙後の資金', yen(s.cash - p.cost + p.back), '4月の統一地方選にも使う']])}
-${key('go', 0, '投票へ', b === null ? '活動にかけるお金を選ぶ' : '', { off: b === null, cls: 'main huge' })}`; },
-      on(act, v) { if (act === 'blitz') { b = +v; API.refresh(); } if (act === 'go' && b !== null && !sent) { sent = true; API.close(true); usual = Math.round(seatsOf(s)); hoped = R.plan(s, zero, b); mainly = false; const why = G.vote(zero, b); if (why) { wire(why, 'bad'); ballot(); } } } });
+      const O = STAR.odds(s), L = STAR.box(s).list;
+      return `<div class="st-list op-run">${L.map(x => { const q = STAR.person(s, x.i); return `<span>${FACES.html(q.name)}<b>${esc(q.name)}<small>${pref(x.a).name}</small></b><em>当選の見込み<b>${(O[x.i]?.p || 0) < 0.01 ? '1%未満' : pct(O[x.i].p)}</b></em></span>`; }).join('')}</div>${key('go', 0, '投票へ', `候補者の費用 ${yen(R.plan(s, zero, 0).cost)}`, { cls: 'main huge' })}`; },
+      on(act) { if (act === 'go' && !sent) { sent = true; API.close(true); usual = Math.round(seatsOf(s)); hoped = R.plan(s, zero, 0); mainly = false; const why = G.vote(zero, 0); if (why) { wire(why, 'bad'); ballot(); } } } });
   }
   // ---- 開票の夜。票の筒が積み上がり、過半数の線をこえるか ----
   const NIGHT = { take: ['政権交代', '組閣に進む'], keep: ['政権を継続', '国会に戻る'], lose: ['政権を離れる', '野党として続ける'], talk: ['連立協議へ', '協議に進む'] };
@@ -527,8 +533,8 @@ ${key('go', 0, '投票へ', b === null ? '活動にかけるお金を選ぶ' : '
   function drawTitle() {
     const t = title, n = t.step, head = (q, sub) => `<div class="cover step"><div class="tl-nav"><button data-t="prev">戻る</button><span class="tl-dots" aria-label="${n}／3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span></div><h2>${q}</h2>${sub ? `<p>${sub}</p>` : ''}</div>`;
     let h; if (!n) h = `<div class="cover"><h1>POLIPARTY<i>!</i></h1><p class="tl-lead">党をつくり、選挙に勝ち、国を動かす</p><button class="tl-bgm" data-t="vol">音量</button>${window.SITE_HOME ? `<a class="tl-site" href="${window.SITE_HOME}">たまごまのトップへ戻る</a>` : ''}</div><div class="choose"><button class="key main huge" data-t="opposition"><b>野党から始める</b><small>議席は0、資金は${yen(R.C.START)}。小さな党を育てる</small></button><button class="key main" data-t="ruling"><b>与党から始める</b><small>政権を預かり、予算と法律を決める</small></button>${t.back ? '<button class="key plain" data-t="back"><b>続きに戻る</b></button>' : ''}</div>`;
-    else if (n === 1) h = head('一番に訴える政策は？', '党の旗印になる。後から変えられる') + `<div class="choose tl-flags" role="group" aria-label="政策">${Object.keys(R.POLICY).map(k => `<button data-t="flag" data-v="${k}" class="${k === t.policy ? 'on' : ''}"><i>${IC[k] || ''}</i><b>${FLAG[k] || R.POLICY[k]}</b><small>${FLAG_SAY[k]}</small></button>`).join('')}</div>`;
-    else if (n === 2) { const a = t.home, v = a === null ? 0 : reach0(a); h = head('本拠地はどこにしますか？', '地図の県を押す') + (a === null ? '' : `<div class="pin" id="pin"><b>${pref(a).name}</b></div>`) + `<div class="choose tl-home"><p class="tl-key"><span>「${FLAG[t.policy]}」が</span><i style="--c:#1fae78">支持されやすい</i><i style="--c:#a5dcbc">ふつう</i><i style="--c:#f4dfb4">支持されにくい</i></p><div class="tl-info">${a === null ? '<p>まだ選んでいません</p>' : `<b>${pref(a).name}</b><span>小選挙区 <b>${pref(a).n}</b></span><span>この政策への支持 <b>${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v)}%</b></span><p>${t.kind === 'ruling' ? '党の支部がいちばん多い県になる' : '最初の支部2つと、党員300人がここにいる'}</p>`}</div><div class="keys"><button class="key" data-t="auto"><b>おまかせ</b></button><button class="key main huge" data-t="homeok" ${a === null ? 'disabled' : ''}><b>${a === null ? '県を選ぶ' : pref(a).name + 'にする'}</b></button></div></div>`; }
+    else if (n === 1) h = head('一番に訴える政策は？', '党の旗印になる。後から変えられる') + `<div class="choose tl-flags" role="group" aria-label="政策">${Object.keys(R.POLICY).map(k => `<button data-t="flag" data-v="${k}" class="${k === t.policy ? 'on' : ''}"><i>${IC[k] || ''}</i><b>${FLAG[k] || R.POLICY[k]}</b></button>`).join('')}</div>`;
+    else if (n === 2) { const a = t.home, v = a === null ? 0 : reach0(a); h = head('本拠地はどこにしますか？', '地図の県を押す') + (a === null ? '' : `<div class="pin" id="pin"><b>${pref(a).name}</b></div>`) + `<div class="choose tl-home"><p class="tl-say"><b>${FLAG[t.policy]}</b>${FLAG_SAY[t.policy]}</p><p class="tl-key"><i style="--c:#1fae78">支持されやすい</i><i style="--c:#a5dcbc">ふつう</i><i style="--c:#f4dfb4">支持されにくい</i></p><div class="tl-info">${a === null ? '<p>まだ選んでいません</p>' : `<b>${pref(a).name}</b><span>小選挙区 <b>${pref(a).n}</b></span><span>この政策への支持 <b>${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v)}%</b></span><p>${t.kind === 'ruling' ? '党の支部がいちばん多い県になる' : '最初の支部2つと、党員300人がここにいる'}</p>`}</div><div class="keys"><button class="key" data-t="auto"><b>おまかせ</b></button><button class="key main huge" data-t="homeok" ${a === null ? 'disabled' : ''}><b>${a === null ? '県を選ぶ' : pref(a).name + 'にする'}</b></button></div></div>`; }
     else h = head('党の名前を決めましょう', '押すと、自分で書きかえられる') + `<div class="choose tl-name"><input id="pname" maxlength="12" value="${esc(t.party)}" aria-label="党の名前" autocomplete="off" enterkeyhint="go"><button class="key" data-t="dice"><b>別の名前を見る</b></button><p>${t.kind === 'ruling' ? '与党' : '野党'}　・　${FLAG[t.policy]}　・　${pref(t.home).name}</p><button class="key main huge" data-t="go"><b>この名前で始める</b></button></div>`;
     draw($('title'), h); $('title').dataset.step = n; syncInset();
   }
@@ -556,7 +562,7 @@ ${key('go', 0, '投票へ', b === null ? '活動にかけるお金を選ぶ' : '
     $('ui').addEventListener('input', e => { const d = e.target.dataset; if (d.act && $('pan').contains(e.target)) { pan?.on?.(d.act, e.target.value, e.target); API.sound('clink'); } else if (d.act === 'mode') { mode = Math.min(+e.target.value, hasInd() ? 3 : 2); API.sound('tap'); side(); if (mode) tint(true); else W.resetTint?.(true); } else if (e.target.id === 'pname') title.party = e.target.value; });
     addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || title || night || e.ctrlKey || e.metaKey) return; if (e.key === 'Escape' && pan && !pan.fixed) API.close(); if (pan?.big) return; if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); G.pace(G.speed ? 0 : 1); } if (/^[123]$/.test(e.key)) G.pace(e.key - 1);  });
     G.on('change', all); G.on('pace', () => G.s && !title && !night && top()); G.on('view', () => { if (!title && G.s) { side(); advise(); } }); G.on('pick', pick); G.on('event', happen); G.on('tick', month); G.on('act', acted); G.on('act', e => { if (!e.ok || !G.s.guide) return; if (e.name === 'openAt') guided('open'); if (e.name === 'drive:set' || e.name === 'drive:setAuto' || e.name === 'setEffort') guided('eff'); }); G.on('pace', v => { if (v && G.s?.guide) { guided('time'); G.changed(); } }); G.on('news', t => wire(t)); nightOn();
-    G.on('held', () => { if (!pan && !title) FIRST[4]().go(); }); { let idle = 0; setInterval(() => { const s = G.s, still = s && !G.speed && !pan && !title && !night && !G.modal && !s.over && !s.called && !s.turn && s.m < 36; idle = still ? idle + 1 : 0; document.body.classList.toggle('nudge', idle > 7); }, 1000); } /* 止まったまま何もしていない時は、再生ボタンを光らせる */
+    G.on('held', () => { if (!pan && !title) FIRST[OPENING.step(G.s) === 'branch' ? 1 : 4]().go(); }); { let idle = 0; setInterval(() => { const s = G.s, still = s && !G.speed && !pan && !title && !night && !G.modal && !s.over && !s.called && !s.turn && s.m < 36; idle = still ? idle + 1 : 0; document.body.classList.toggle('nudge', idle > 7); }, 1000); } /* 止まったまま何もしていない時は、再生ボタンを光らせる */
     G.on('new', () => { house = 'low'; hinted = last = null; moved = 0; seen.clear(); if (!title && G.s.called) setTimeout(ballot, 300); if (!title && G.s.over) setTimeout(ending, 300); }); addEventListener('resize', () => { $('pan').style.minHeight = ''; frameIt(); aim.until = now() + 400; if (title) drawTitle(); else all(); });
     let lastBlk = '';
     const padBox = (el, p = 4) => { if (!el || !el.offsetWidth) return null; const r = el.getBoundingClientRect(); return [r.left - p, r.top - p, r.right + p, r.bottom + p]; };

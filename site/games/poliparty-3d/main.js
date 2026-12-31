@@ -17,6 +17,8 @@ const G = (() => {
   // 県の取り組みを始める
   G.pilot = (a, id) => { const s = G.s, c = s.cash, r = PILOT.start(s, a, id), ok = typeof r !== 'string'; G.emit('act', { name: 'pilot', args: [a, id], ok, why: ok ? null : r, result: ok ? r : null, cash: s.cash - c, seats: 0 }); G.changed(); return ok ? null : r; };
   // 注目の候補者。star.js の関数を呼ぶ
+  G.root = a => { const w = G.act('openAt', a, 1); if (w) return w; OPENING.rooted(G.s, a); G.changed(); return null; }; // 序盤の、最初の支部
+  G.first = id => { const w = OPENING.choose(G.s, id); G.changed(); return w; };
   G.star = (name, ...args) => { const s = G.s, c = s.cash, r = STAR[name](s, ...args), ok = typeof r !== 'string'; G.emit('act', { name: 'star:' + name, args, ok, why: ok ? null : r, result: ok ? r : null, cash: s.cash - c, seats: 0 }); G.changed(); return ok ? null : r; };
   // 代表の予定。drive.js の関数を呼ぶ
   G.drive = (name, ...args) => { const r = DRIVE[name](G.s, ...args), ok = typeof r !== 'string'; G.emit('act', { name: 'drive:' + name, args, ok, why: ok ? null : r, result: null, cash: 0, seats: 0 }); G.changed(); return ok ? null : r; };
