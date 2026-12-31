@@ -1,0 +1,7 @@
+/* 序盤の一本道 */
+#medal:empty{display:none!important}
+.g4 #medal,.g4 .lens,.g4 #foot .layers{display:none!important}
+.g4 #advice .adv-go,.g5 #advice .adv-go,.g3 #advice .adv-go,.g5 #medal .fresh{position:relative;animation:lit 1.3s ease-in-out infinite}
+.g4 #top .tape button{opacity:.55;filter:saturate(.65)}
+.nudge #top [data-hud=pace][data-v="1"]{animation:lit 1.3s ease-in-out infinite}
+#ui .op-run>span{grid-column:1;font-size:16px;color:var(--ink);display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:0 10px;align-items:center;min-height:58px;padding:6px 12px;border-radius:14px;background:var(--mist)}#ui .op-run .av{--s:44px;grid-row:auto}#ui .op-run em{grid-column:3;grid-row:1;font-style:normal;font-size:13px;color:var(--sub);text-align:right}#ui .op-run em b{display:block;font-size:18px;color:var(--ink)}

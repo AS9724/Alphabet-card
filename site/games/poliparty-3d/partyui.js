@@ -250,7 +250,7 @@ ${way || (r === 'ele' && s.deleg && !s.staff.sec) ? `<div class="sf-give"><p cla
   const SPOTS = []; for (let x = -200; x <= 200; x += 40) for (let y = -200; y <= 280; y += 40) if (y < -20 || y > 80 || Math.abs(x) > 150) SPOTS.push([x, y]); SPOTS.sort((a, b) => Math.hypot(a[0], a[1] - 25) - Math.hypot(b[0], b[1] - 25)); // 近い所から、空いている場所を探す
   const boxOf = (q, d, w, h) => [q.x + d[0] - w / 2, q.y + d[1] - h, q.x + d[0] + w / 2, q.y + d[1]];
   function speak() {
-    const s = G.s, now = performance.now(); if (talk || H.busy() || G.modal || s.guide || s.over || s.called || s.turn || WORLD.hideFlags || G.view.level === 'nagata' || now - quiet < (G.speed === 2 ? 9000 : 5000)) return;
+    const s = G.s, now = performance.now(); if (talk || OPENING.on(s) || H.busy() || G.modal || s.guide || s.over || s.called || s.turn || WORLD.hideFlags || G.view.level === 'nagata' || now - quiet < (G.speed === 2 ? 9000 : 5000)) return;
     const el = $('#voice'), far = G.view.level === 'japan', L = R.PREFS.map((_, a) => a).filter(a => s.p[a].me.off || a === s.home).map(a => ({ a, q: WORLD.toScreen(WORLD.anchor[a]) })).filter(x => x.q.ok !== false && x.q.x > 20 && x.q.x < innerWidth - 20 && x.q.y > 120 && x.q.y < innerHeight - 60).sort(() => Math.random() - 0.5).slice(0, 8);
     for (const { a, q } of L) { const v = R.voices(s, far ? null : a).find(x => x.v < 45 && VOICE[x.key] && !said.includes(x.key)); if (!v) continue; el.innerHTML = `<button><small>${far ? '' : R.PREFS[a].name + '　'}${WHO[v.who]}</small><b>${VOICE[v.key][0]}</b></button><i></i>`; el.hidden = false; const w = el.firstChild.offsetWidth, h = el.firstChild.offsetHeight, d = SPOTS.find(d => { const b = boxOf(q, d, w, h); return b[0] > 8 && b[2] < innerWidth - 8 && b[1] > 8 && b[3] < innerHeight - 8 && !clash(b); });
       if (!d) { el.hidden = true; continue; } said = [...said, v.key].slice(-3); talk = { a, d, w, h, until: now + 5600, key: v.key }; el.firstChild.onclick = () => { const k = VOICE[v.key][1]; H.sound('tap'); hush(); if (k === 'planks') return open(); if (k === 'pref') return H.show({ kind: 'land', area: a }); ['power', 'face'].includes(k) ? H.visit('hq', k) : H.visit(k); }; hear(); return; }
@@ -298,6 +298,7 @@ ${way || (r === 'ele' && s.deleg && !s.staff.sec) ? `<div class="sf-give"><p cla
   const READY_LAB = [['known', '知られている'], ['people', '候補者がいる'], ['talk', '話題がある']];
   function next1(before) {
     const s = G.s; if (s.gov || s.over || s.talk || s.offer) return;
+    if (OPENING.on(s)) return H.open('after', { big: true, skin: 'turn', title: '<small>はじめての総選挙を終えて</small>次は、統一地方選', html: () => `${STARUI.result()}${H.facts([['議席', `${s.seats}議席`], ['党の知名度', `${Math.round(s.aware * 100)}%`, '選挙で名前が広まった'], ['資金', H.yen(s.cash)]])}<p class="lead">${s.seats ? 'この議席を足場に、' : '国会の議席は、次の総選挙でまたねらえます。まず'}4月の統一地方選で、地方議員を増やしましょう。</p><button class="key main huge" data-act="ok"><b>地図に戻る</b></button>`, on: () => H.close() });
     const up = s.upper.me, all = s.seats + up, goal = GOALS.find(([n]) => (n <= 5 ? all : s.seats) < n) || GOALS[GOALS.length - 1], have = goal[0] <= 5 ? all : s.seats;
     const bef = typeof before === 'number' ? before : s.seats, diff = s.seats - bef, diffText = diff > 0 ? `前回より+${diff}` : diff < 0 ? `前回より−${Math.abs(diff)}` : '前回と同じ';
     const ready = typeof COACH !== 'undefined' && COACH.ready ? COACH.ready(s) : null;

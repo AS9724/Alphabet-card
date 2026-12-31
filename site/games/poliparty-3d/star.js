@@ -17,20 +17,22 @@ const STAR = (() => {
   function hunt(s) { const w = huntWhy(s); if (w) return w; s.cash -= COST.hunt; s.star.hunt = s.m + 1; return null; }
   const crowd = s => Math.min(4, 2 + (s.aware > 0.1) + (s.aware > 0.35)); // 知られている党ほど、多くの人が応募する
   const open3 = s => { let top = null; for (let k = 0; k < 4; k++) { const a = Math.floor(rnd(s) * 47), v = Math.max(...R.shares(s, a, 'smd').slice(1, 4)); if (!top || v < top[1]) top = [a, v]; } return top[0]; }; // 4つの県のうち、票がいちばん割れている県
-  function arrive(s) {
-    const b = box(s), P = R.PREFS, off = P.filter(q => s.p[q.id].me.off).map(q => q.id), n = crowd(s), used = new Set();
+  function arrive(s, n = crowd(s)) {
+    const b = box(s), P = R.PREFS, off = P.filter(q => s.p[q.id].me.off).map(q => q.id), used = new Set();
     for (let k = 0; k < n; k++) { let a = s.home; for (let t = 0; t < 12; t++) { a = k === 0 && !b.n ? s.home : k === 1 ? open3(s) : k < 2 && off.length ? off[Math.floor(rnd(s) * off.length)] : Math.floor(rnd(s) * 47); if (!used.has(a)) break; } used.add(a);
       const p = F.draft(s, a), job = F.JOB[p.j], kind = FACE.includes(job) ? 'face' : MIND.includes(job) ? 'mind' : 'home', K = KIND[kind], want = R.PLANKS[Math.floor(rnd(s) * R.PLANKS.length)].id, keys = Object.keys(SNAG);
       b.pool.push({ p, kind, want, v: +(K.v[0] + (K.v[1] - K.v[0]) * rnd(s) + s.aware * 0.05).toFixed(3), snag: rnd(s) < 0.4 ? keys[Math.floor(rnd(s) * 3)] : null, known: false, talk: null, end: s.m + 4 }); }
     b.hunt = null;
   }
+  // 党ができた時から立候補を望んでいる人たち。はじめての総選挙に立つ人を、この中から選ぶ。話はもう聞いてある
+  function debut(s, n) { arrive(s, n); for (const x of box(s).pool) { x.known = true; x.end = 1; x.want = null; /* 党の公約で戦う人。ゲームの最初に、特定の政策を出さない */ } }
   const at = (s, id) => box(s).pool.find(x => x.p.i === id), voteAt = (x, a) => x.v * (a === x.p.a ? 1 : KIND[x.kind].hold);
   // 立てる先。地元と、見込みの高い県を2つ。支部のない県には、支部を置いて立つ
-  function seatAt(s, x, a, v) { const t = JSON.parse(JSON.stringify(s)); t.star.list = [...t.star.list.filter(q => q.i !== x.i), { i: x.i, a, v }]; t.p[a].me.off = Math.max(t.p[a].me.off, t.star.list.filter(q => q.a === a).length); return R.count(t).star[x.i] || { p: 0, me: 0, foe: 0, them: 0 }; }
+  function seatAt(s, x, a, v) { const t = JSON.parse(JSON.stringify(s)); t.star.list = [...t.star.list.filter(q => q.i !== x.i), { i: x.i, a, v }]; if (t.p[a].me.off < t.star.list.filter(q => q.a === a).length) { t.people++; t.cash += 1e6; if (R.openAt(t, a)) t.p[a].me.off++; } /* 置いたばかりの支部の党員も数に入れ、実際と同じ見込みにする */ return R.count(t).star[x.i] || { p: 0, me: 0, foe: 0, them: 0 }; }
   const placeWhy = (s, a) => { const n = box(s).list.filter(x => x.a === a).length, off = s.p[a].me.off; if (off > n) return null; if (off && R.PREFS[a].n <= off) return 'すべての区に、もう候補者がいる'; const w = R.openWhy({ ...s, people: s.people + 1 }, a); return w; };
   const placeCost = (s, a) => (s.p[a].me.off > box(s).list.filter(x => x.a === a).length ? 0 : R.openCost(a));
   function places(s, id) {
-    const x = at(s, id); if (!x) return []; const one = a => ({ a, name: R.PREFS[a].name, home: a === x.p.a, cost: placeCost(s, a), why: placeWhy(s, a), ...seatAt(s, { i: id }, a, voteAt(x, a)) });
+    const x = at(s, id); if (!x) return []; const one = a => ({ a, name: R.PREFS[a].name, home: a === x.p.a, cost: placeCost(s, a), why: placeWhy(s, a), ...seatAt(s, { i: id }, a, voteAt(x, a) - (x.known && x.snag ? 0.03 : 0)) });
     const rest = R.PREFS.map(q => q.id).filter(a => a !== x.p.a && !placeWhy(s, a)).map(one).sort((p, q) => q.p - p.p).slice(0, 2); return [one(x.p.a), ...rest];
   }
   const talkWhy = (s, id) => { const x = at(s, id); return !x ? 'もういない' : x.known ? 'もう話を聞いた' : x.talk !== null ? '来月、くわしい話がわかる' : s.cash < COST.talk ? short : null; };
@@ -38,8 +40,8 @@ const STAR = (() => {
   function choose(s, id, a) {
     const x = at(s, id), b = box(s); if (!x) return 'もういない'; if (b.list.length >= max(s)) return `自分で選べるのは${max(s)}人まで`; if (x.talk !== null) return '来月の話し合いを待っている'; const w = placeWhy(s, a); if (w) return w;
     if (placeCost(s, a)) { s.people++; const e = R.openAt(s, a); if (e) { s.people--; return e; } }
-    F.enlist(s, x.p, a, x.p.a); const open = x.known && x.snag; // 話を聞いてから決めた時は、立候補の前に自分から説明する。票は少し減るが、後で問題にならない
-    b.list.push({ i: x.p.i, a, kind: x.kind, want: x.want, v: +(voteAt(x, a) - (open ? 0.03 : 0)).toFixed(3), will: 70, snag: open ? null : x.snag, aid: false, ask: null, at: 0, met: -9, lost: 0, up: 0 }); b.pool = b.pool.filter(q => q !== x); b.n++; return null;
+    const v0 = voteAt(x, a); /* enlist が立つ県を書きかえる前に数える */ F.enlist(s, x.p, a, x.p.a); const open = x.known && x.snag; // 話を聞いてから決めた時は、立候補の前に自分から説明する。票は少し減るが、後で問題にならない
+    b.list.push({ i: x.p.i, a, kind: x.kind, want: x.want, v: +(v0 - (open ? 0.03 : 0)).toFixed(3), will: 70, snag: open ? null : x.snag, aid: false, ask: null, at: 0, met: -9, lost: 0, up: 0 }); b.pool = b.pool.filter(q => q !== x); b.n++; return null;
   }
   function pass(s, id) { const b = box(s); if (id === undefined) b.pool = []; else b.pool = b.pool.filter(x => x.p.i !== id); return null; }
   // ---- 支える ----
@@ -56,7 +58,7 @@ const STAR = (() => {
     if (k === 'let') { drop(s, x, '党を離れた'); return { ok: true, out: true, text: `${name}さんは、党を離れました` }; } return meet(s, i) || { ok: true, text: `${name}さんは、もう一度やってみると話しました` };
   }
   function hurt(s, x) { x.v = +(x.v * 0.6).toFixed(3); s.hype -= 0.05; s.trust = clamp(s.trust - 0.012, 0, 1); }
-  const vow = (s, x) => (!s.planks ? 0 : s.planks.includes(x.want) ? 1 : s.planks.includes(flip(x.want)) ? -1 : 0);
+  const vow = (s, x) => (!s.planks || !x.want ? 0 : s.planks.includes(x.want) ? 1 : s.planks.includes(flip(x.want)) ? -1 : 0);
   // 気持ちが毎月どれだけ動くか。画面の内訳と同じ物を使う
   function drift(s, x) { const p = person(s, x.i), L = [], add = (label, v) => { if (v) L.push({ label, v }); }, w = vow(s, x); add(w > 0 ? '実現したいことが公約にある' : '公約が、実現したいことと反対', w > 0 ? 1.2 : w < 0 ? -2.5 : 0); if (p?.h) add('党の一体感', clamp((s.unity - 60) / 25, -2, 1)); else add(x.aid ? '活動費の支えがある' : '自分のお金で活動している', x.aid ? 0.6 : -1.3); if (p?.post) add('党の役に就いている', 1); if (s.m < s.vote && s.vote - s.m > 24 && !p?.h && x.lost) add('次の選挙が遠い', -0.5); return L; }
   // ---- 毎月。FOLK.month の後に呼ぶ ----
@@ -82,6 +84,6 @@ const STAR = (() => {
   }
   const odds = s => R.count(s).star, load = s => (s.star?.list || []).reduce((t, x) => t + (x.aid ? COST.aid : 0), 0);
   const mood = x => (x.will >= 65 ? 'やる気がある' : x.will >= 30 ? '落ち着いている' : '迷っている'), waits = s => (s.star?.list || []).filter(x => x.ask).length + (s.star?.pool.length ? 1 : 0);
-  return { KIND, SNAG, COST, box, max, person, find, seated, huntWhy, hunt, at, places, talkWhy, talk, choose, pass, setAid, meetWhy, meet, answer, drift, vow, tick, after, odds, load, mood, waits, crowd };
+  return { KIND, SNAG, COST, box, max, debut, person, find, seated, huntWhy, hunt, at, places, talkWhy, talk, choose, pass, setAid, meetWhy, meet, answer, drift, vow, tick, after, odds, load, mood, waits, crowd };
 })();
 if (typeof module !== 'undefined') module.exports = STAR;

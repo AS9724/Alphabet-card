@@ -9,7 +9,7 @@ const CORE = (() => {
     RUN: 600, OWN: 600, BACK: 300, LIST: 3600,       // 小選挙区の候補1人の費用（うち供託金300）、比例の名簿の費用
     DUES: 0.17, ACT: 145, FOCUS: 15, TAU: 5, VIA: 1.3, DEAL: 0.65, INC: 1.4, GROW: 60, JOIN: 0.71,
   };
-  const VOTE1 = 9; // 野党から始めた時の、最初の総選挙の月（1年目の10月）
+  const VOTE1 = 1; // 野党から始めた時の、最初の総選挙の月（1年目の2月）。その後の4月に統一地方選。1つずつ順に来る
   // 11の比例ブロック。名前, 比例の定数, 都市の度合い, 公約の好み
   const BLOCKS = [
     ['北海道', 8, 0.45, { tax: 1.1, edu: 1, def: 1, new: 0.9, old: 1, cut: 0.85 }], ['東北', 12, 0.25, { tax: 1.15, edu: 1, def: 1, new: 0.8, old: 1.15, cut: 0.85 }],
@@ -70,7 +70,7 @@ const CORE = (() => {
     const s = { v: VERSION, seed, salt: seed, party, policy, home, m: 0, cash: C.START, pub: 0, people: C.PEOPLE, eff: { local: 1, media: 1, group: 0, policy: 1 }, pacts: [], aware: 0.03, trust: 0.08, hype: 0.1, hope: 12, poll: 0.5, polls: [], tired: 0, unity: 80, backing: 72, depend: 0, chief: 32, heat: 0,
       gov: null, mood: 0, areaMood: PREFS.map(() => 0), built: PREFS.map(() => []), industry: PREFS.map(() => null), hands: 12, acted: 0, upper: { me: 0, riv: [0, 0, 0], cls: null }, riv: RIVALS.map(() => ({ seats: 0, wind: 0 })), ruler: 0, ruling: [], partner: [], loose: -99, deal: null,
       p: PREFS.map(q => ({ me: { off: 0, m: 0, loc: 0, focus: false }, riv: RIVALS.map((r, k) => { const z = rivAt(k, q); return { off: Math.round(q.n * r.off), m: 0, loc: z.loc * q.n }; }) })),
-      seats: 0, share: 0, votes: { smd: 0, pr: 0, up: [[0, 0], [0, 0]] }, grant: 0, debt: 0, lend: [], credit: 1, late: 0, base: 3, vote: VOTE1, lastVote: -11, joined: 0, merged: [], kin: 0, gone: 0, win: '', spot: null, stand: null, pool: 4, ally: 0, short: 0, income: 0, last: {}, hist: [], books: null, over: null, won: false, news: [] };
+      seats: 0, share: 0, votes: { smd: 0, pr: 0, up: [[0, 0], [0, 0]] }, grant: 0, debt: 0, lend: [], credit: 1, late: 0, base: 3, vote: VOTE1, lists: [], /* はじめての総選挙は、小選挙区だけで戦う */ lastVote: -11, joined: 0, merged: [], kin: 0, gone: 0, win: '', spot: null, stand: null, pool: 4, ally: 0, short: 0, income: 0, last: {}, hist: [], books: null, over: null, won: false, news: [] };
     s.p.forEach((x, a) => x.riv.forEach((r, k) => { const z = rivAt(k, PREFS[a]), e = 0.8 + rnd(s) * 0.4; r.m = Math.round(z.m * PREFS[a].n * e); r.loc = Math.round(r.loc * (0.8 + rnd(s) * 0.4)); r.root = ROOT[a][k] * (0.92 + rnd(s) * 0.16); }));
     for (const k of [0, 1, 2]) { const mean = sum(s.p.map((x, a) => x.riv[k].root * PREFS[a].n)) / C.SMD; for (const x of s.p) x.riv[k].root /= mean; }
     s.riv.forEach((x, k) => { x.tide = noise(s) * [20, 14, 14][k] - [12, 0, 0][k]; }); const r = count(s, 0, 0, s); s.win = r.win; s.riv.forEach((x, k) => { x.seats = r.riv[k]; }); balance(s); formRuling(s); for (const c of [0, 1]) upperVote(s, c, true);
@@ -403,7 +403,7 @@ const CORE = (() => {
   // これから12か月の締切と山場。多くて6つ、早い順
   function calendar(s) {
     const L = [], next = k => s.m + (k - s.m % 12 + 11) % 12 + 1, add = (w, m, key, name, note) => { if (m > s.m && m - s.m <= 12) L.push({ w, m, key, name, note }); }, o = s.spot, q = o && PREFS[o.area].name;
-    add(9, s.vote, 'vote', '総選挙', s.vote - s.m <= 2 ? '投票が近い' : s.lastVote < 0 && s.vote === VOTE1 ? '与党が秋に解散する見通し' : '任期満了。解散で早まることもある'); add(8, nextUpper(s), 'upper', '参議院選挙', '半分の124議席を選び直す'); add(8, nextLocal(s), 'local', '統一地方選挙', `いまの力の入れ方で${unifiedRun(s)}人を立てる`); if (o) add(7, o.m, 'spot', o.kind === 'gov' ? `${q}の知事選` : `${q}の補欠選挙`, o.way ? '対応は決めた' : '立てるか、推薦するか、見送るか'); add(7, s.chief, 'chief', '代表選', `いま行うと、続けられる見込みは${Math.round(chiefOdds(s) * 100)}%`);
+    add(9, s.vote, 'vote', '総選挙', s.vote - s.m <= 2 ? '投票が近い' : s.lastVote < 0 && s.vote === VOTE1 ? '与党が解散した' : '任期満了。解散で早まることもある'); add(8, nextUpper(s), 'upper', '参議院選挙', '半分の124議席を選び直す'); add(8, nextLocal(s), 'local', '統一地方選挙', `いまの力の入れ方で${unifiedRun(s)}人を立てる`); if (o) add(7, o.m, 'spot', o.kind === 'gov' ? `${q}の知事選` : `${q}の補欠選挙`, o.way ? '対応は決めた' : '立てるか、推薦するか、見送るか'); add(7, s.chief, 'chief', '代表選', `いま行うと、続けられる見込みは${Math.round(chiefOdds(s) * 100)}%`);
     add(6, next(0), 'jan', '交付金の基準日', qualified(s) ? 'この日の議員の数で、1年の交付金が決まる' : '議員5人、または1人と得票2%で受け取れる'); if (s.gov || s.ally || standOpen(s)) add(5, next(2), 'budget', '予算の審議', s.gov ? '3月までに通す。間に合わなければ暫定予算' : s.ally ? '連立の一員として予算に賛成する' : '与党に自分の党の票が必要。4月にずれることもある'); if (s.gov || s.seats) { add(4, next(5), 'june', '国会の会期末', s.gov ? '残った法案と不信任案の山場' : s.ally ? '法案の採決が集まる' : 'この1年の締めくくり。予算案への態度と食いちがうと、信頼が下がる'); add(3, next(11), 'dec', '税制と予算の案', '来年度の税と予算の形が決まる'); } if (s.gov?.review) add(6, s.gov.review.until, 'review', '法律の見直し', '決めないと、そのまま続く'); else if (s.gov?.revNext) add(4, next(9), 'review', '5年目の見直し', `「${s.gov.revNext}」を続けるか、直すか、やめるか`); if (s.gov?.workNext) add(5, s.gov.workNext, 'work', '大きな事業を決める', '3年に1度。3つの県から1つを選ぶ');
     return L.sort((a, b) => b.w - a.w).slice(0, 6).sort((a, b) => a.m - b.m).map(({ m, key, name, note }) => ({ m, key, name, note }));
   }
@@ -758,6 +758,7 @@ const CORE = (() => {
   }
   // 来月に進む前に、決めることがあるか。1つずつ。投票の月は後に回す
   function turnDue(s) {
+    if (s.open && s.m >= 3) return null; // 序盤の一本道の間は、統一地方選のほかに答えることを出さない（opening.js）
     const y = Math.floor(s.m / 12), k = s.m % 12, did = s.turned || {}, on = (key, id, ok, x) => (ok && did[key] !== id ? { key, id, m: s.m, ...x } : null), free = !s.gov && s.ruling.length > 0;
     if (fundBad(s) && (s.mends?.n || 0) < 4 && s.m - (s.mends?.m ?? -99) >= 5) return { key: 'fund', id: s.m, m: s.m };
     if (riftDue(s)) return { key: 'rift', id: s.m, m: s.m };
@@ -801,7 +802,6 @@ const CORE = (() => {
     if (s.gov) { s.won = true; s.ruling = []; s.deal = null; } else if (!s.ruling.length || (s.ruling.length < 2 && side(s) < C.MAJ && s.loose < 0) || (side(s) < C.MAJ && s.m - s.loose > 6 && s.loose > 0)) formRuling(s); // 離れて半年たつと組み直す
     else if (s.ruling.length > 1 && s.riv[s.ruler].wind < -8 && s.m - s.lastVote >= 8 && rnd(s) < 0.05) { const k = s.ruling[1]; s.ruling.length = 1; s.loose = s.m; out.push({ type: 'split', k }); }
     else if (side(s) < C.MAJ && s.loose < 0) s.loose = s.m;
-    if (!s.gov && s.lastVote < 0 && s.vote === VOTE1 && s.m === VOTE1 - 2) out.push({ type: 'dissolve', k: s.ruler }); // 最初の総選挙。参院選より先に、1年目の秋に必ずある
     if (!s.gov && s.m >= 12 && s.m - s.lastVote >= 16 && s.vote - s.m > 2 && rnd(s) < 0.035 + Math.max(0, s.riv[s.ruler].wind) * 0.004) { s.vote = s.m + 2; out.push({ type: 'dissolve', k: s.ruler }); } // 相手の与党は、風がよい時に解散する
     for (const b of s.lend.filter(x => x.due <= s.m)) { if (ownCash(s) >= b.n) s.cash -= b.n; else { b.due = s.m + 6; b.r = 5; s.depend += 4; out.push({ type: 'late', n: b.n }); continue; } s.lend = s.lend.filter(x => x !== b); out.push({ type: 'due', n: b.n }); }
     const e = count(s); s.poll = e.pr * 100; s.polls.push(Math.round(s.poll * 100) / 100); if (s.polls.length > 13) s.polls.shift(); s.want = grantBy(s, e.seats * 0.9, { ...s.votes, smd: e.smdShare, pr: e.pr });
