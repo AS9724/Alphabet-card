@@ -1,0 +1,89 @@
+/* 世界の画面（worldui.js） */
+#ui #worldBtn{pointer-events:auto;position:fixed;left:calc(10px + var(--sl));top:calc(var(--top,140px) + 8px);z-index:2;min-height:44px;padding:0 15px;border-radius:22px;background:var(--ink);color:var(--paper);font:700 14px/1 var(--big);display:inline-flex;align-items:center;gap:6px;box-shadow:var(--drop)}
+#ui #worldBtn.hot{background:var(--coral);color:var(--ink)}
+#ui #worldBtn .wu-badge{font-style:normal;background:var(--ink);color:var(--paper);border-radius:12px;padding:3px 7px;font-size:13px;line-height:1}
+#ui #worldBtn[hidden],body.dark #ui #worldBtn,body.intro #ui #worldBtn,body.panel #ui #worldBtn,body.gvputting #ui #worldBtn{display:none!important}
+.skin-world{--h:#2f6bd8}
+#ui .pan.skin-world{width:min(520px,calc(100vw - 20px))}
+.wu{display:grid;gap:9px}
+.wu-map{display:block;width:100%;height:auto;border-radius:14px;overflow:hidden}
+.wu-sea{fill:#cfeafa}
+.wu-wave{fill:none;stroke:#9fd0e6;stroke-width:2;stroke-linecap:round}
+.wu-link line{transition:stroke-width .5s ease,stroke .5s ease}
+.wu-japan path{fill:var(--ink);stroke:var(--paper);stroke-width:2}
+.wu-japan text{fill:var(--paper);font:900 13px var(--big)}
+.wu-land{cursor:pointer}
+.wu-land .wu-shape{fill:var(--paper);stroke:#7c90a8;stroke-width:2;transition:stroke .2s,fill .2s}
+.wu-land.on .wu-shape{fill:#e3f5ed;stroke:var(--green);stroke-width:3}
+.wu-land.here .wu-shape{stroke:var(--coral);stroke-width:3}
+.wu-land .wu-dot{fill:var(--coral);stroke:var(--paper);stroke-width:2}
+.wu-land text{fill:var(--ink);font:900 13px var(--big);pointer-events:none}
+.wu-mets{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#ui .wu-met{display:grid;gap:5px;padding:7px 9px;border-radius:12px;background:var(--mist);text-align:left;cursor:help;min-height:48px}
+.wu-ml{display:grid;gap:1px}
+.wu-ml b{font-size:13px;line-height:1.2;color:var(--ink)}
+.wu-ml em{font-style:normal;font-size:13px;font-weight:900;color:var(--sub)}
+.wu-met.good .wu-ml em{color:var(--green)}
+.wu-met.bad .wu-ml em{color:var(--red)}
+.wu-met i{display:block;height:8px;border-radius:4px;background:#d6dfe9;overflow:hidden}
+.wu-met u{display:block;height:100%;border-radius:4px;background:#3c7be8;transition:width .5s ease}
+.wu-met.good u{background:var(--leaf)}
+.wu-met.bad u{background:var(--red)}
+.wu-card{display:grid;gap:5px;padding:9px 12px;border-radius:14px;background:var(--mist)}
+.wu-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.wu-head b{font-size:16px}
+.wu-head span{font-size:13px;color:var(--sub)}
+.wu-head em{margin-left:auto;font-style:normal;font-size:13px;font-weight:900;color:var(--ink)}
+.wu-desc{margin:0;font-size:13px;line-height:1.45;color:var(--ink)}
+.wu-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px}
+#ui .wu-actions .key{min-height:46px;margin-bottom:0}
+#ui .key.hot{--k:var(--coral);--s:#c84f37;color:var(--ink)}
+.wu-ev{display:grid;gap:8px}
+.wu-evtext{margin:0;font-size:14px;line-height:1.45;color:var(--ink)}
+.wu-opts{display:grid;gap:7px}
+#ui .wu-opt{display:grid;gap:5px;text-align:left;padding:9px 12px;border-radius:14px;background:var(--mist);box-shadow:0 3px 0 #d3dce6;color:var(--ink)}
+#ui .wu-opt:active{transform:translateY(2px);box-shadow:0 1px 0 #d3dce6}
+.wu-opt strong{font-size:15px;line-height:1.3}
+.wu-gb{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px;line-height:1.35}
+.wu-good{color:var(--green);font-weight:700}
+.wu-bad{color:var(--red);font-weight:700}
+.wu-fxs{display:flex;flex-wrap:wrap;gap:5px}
+.wu-fx{font-size:13px;font-weight:700;padding:2px 8px;border-radius:8px;background:var(--paper);color:var(--ink)}
+.wu-fx.up{color:var(--green)}
+.wu-fx.dn{color:var(--red)}
+.wu-note{margin:0;font-size:13px;color:var(--sub);text-align:center}
+/* F3: 向く時・見込み％・3つの印（支持・伸び・借金） */
+.f3-fit{display:flex;align-items:flex-start;gap:6px;font-size:13px;line-height:1.25;font-weight:700;color:var(--ink);text-align:left;width:100%}
+.f3-dot{width:9px;height:9px;border-radius:50%;flex:none;margin-top:4px;background:#98a6b5}
+.f3-dot.on{background:var(--green)}
+.f3-no{font-style:normal;color:var(--sub);font-weight:700;white-space:nowrap}
+.f3-tri{display:flex;flex-wrap:wrap;gap:2px 9px;font-size:13px;line-height:1.2;font-weight:700;color:var(--sub)}
+.f3-tri span{white-space:nowrap}
+.f3-tri i{font-style:normal;font-weight:900}
+.f3-tri .up{color:var(--green)}
+.f3-tri .dn{color:var(--red)}
+.f3-tri .mid{color:var(--sub)}
+.wu-opt-top{display:flex;align-items:center;gap:10px}
+.wu-odds{flex:none;min-width:48px;text-align:center;line-height:1.05;color:var(--ink)}
+.wu-odds b{display:block;font-size:18px;font-weight:900}
+.wu-odds small{display:block;font-size:13px;color:var(--sub);font-weight:700}
+.gv-cr-head{display:flex;align-items:center;justify-content:center;gap:8px;text-align:left}
+.gv-cr-head .gvi{width:40px;height:40px;flex:none}
+.gv-cr-head p{margin:0;font-size:14px;line-height:1.35;font-weight:700}
+#ui .gv-cr .gvb.pick.has{gap:3px;padding:7px 10px 7px 66px;min-height:48px}
+#ui .gv-cr .who{font-size:13px!important;gap:0 10px;line-height:1.2}
+#ui .gv-cr .f3-fit,#ui .gv-cr .f3-tri{width:100%}
+@media(max-width:759px){
+  #ui .pan.skin-world .body{padding:6px 12px 10px;gap:6px}
+  .wu-ev{gap:6px}
+  .wu-evtext{font-size:13px;line-height:1.35}
+  .wu-opts{gap:6px}
+  #ui .wu-opt{padding:7px 10px;gap:3px}
+  .wu-opt strong{font-size:14px;line-height:1.25}
+  .wu-gb{grid-template-columns:1fr;gap:1px;font-size:13px;line-height:1.25}
+  .gv-cr{gap:7px!important}
+}
+
+/* 細い画面の与党：支持率の輪の右に置き、地図の札（北陸信越・九州）をよける */
+#ui #worldBtn.side{padding:0 13px;max-width:150px}#ui #worldBtn.side>*{white-space:nowrap}
+#why .wu-risk{margin:6px 0 0;padding-top:6px;border-top:2px solid var(--line);white-space:normal;max-width:260px;font-weight:700}

@@ -1,0 +1,15 @@
+/* 選挙対策委員長と躍進の波 */
+.co-tri{display:grid;gap:8px}.co-tri.thin{gap:4px}
+.co-bar{display:grid;grid-template-columns:8.6em 1fr 3em;align-items:center;gap:8px;font-size:14px}.co-bar b{text-align:right}
+.co-bar i{position:relative;height:12px;border-radius:6px;background:var(--mist)}.co-bar u{display:block;height:100%;border-radius:6px;background:#3c7be8;text-decoration:none;transition:width .4s}.co-bar.low u{background:#ef8f1f}.co-bar em{position:absolute;top:-4px;width:3px;height:20px;border-radius:2px;background:var(--ink)}
+.co-moves{display:grid;gap:8px}#ui .co-moves button{display:grid;gap:2px;text-align:left;padding:10px 14px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}.co-moves strong{font-size:16px}.co-moves b{font-size:17px;color:#c22f55}.co-moves span,.co-moves small{font-size:13px;color:var(--sub)}
+.co-wait{height:8px;border-radius:4px;background:var(--mist);overflow:hidden}.co-wait i{display:block;width:40%;height:100%;border-radius:4px;background:#e4587a;animation:cowait 1s ease-in-out infinite alternate}@keyframes cowait{to{transform:translateX(150%)}}@media (prefers-reduced-motion:reduce){.co-wait i{animation:none;width:100%}}
+.co-aid{margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--mist)}.co-aid>b{font-size:16px}.co-aid p{margin:4px 0;font-size:13px;color:var(--ink)}.co-aid>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#ui .co-aid button{min-height:64px;padding:6px 2px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:inherit;cursor:pointer}#ui .co-aid button b{display:block;font-size:13px}#ui .co-aid button small{display:block;font-size:13px;white-space:nowrap}#ui .co-aid button[aria-pressed=true]{border-color:var(--green);background:#f0faf5}#ui .co-aid button:disabled{color:var(--sub);cursor:default}
+.brief .once{display:none}
+
+
+/* 3つの条件は1行に並べる。手の札は、名前・見込み・お金の3つだけ */
+.co-tri:has(>:nth-child(3):last-child):not(.thin){grid-template-columns:repeat(3,1fr);gap:12px}.co-tri:has(>:nth-child(3):last-child):not(.thin) .co-bar{grid-template-columns:1fr auto;gap:4px 2px;font-size:13px}.co-tri:has(>:nth-child(3):last-child):not(.thin) .co-bar i{grid-row:2;grid-column:1/-1;height:9px}
+.co-moves p{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px}#ui .co-moves button>small{justify-self:start;padding:1px 9px;border-radius:8px;background:#0b7d59;color:#fff;font-weight:700}#ui .co-moves .w-cash>small{background:#8a5a00}#ui .co-moves .w-good>small{background:#2b5fc0}.co-moves .w-seat b{color:#0b7d59}.co-moves .w-cash b{color:#8a5a00}.co-moves .w-good b{color:#2b5fc0}
+#ui .co-moves.co-gov button{min-width:0;grid-template-columns:minmax(0,1fr)}#ui .co-gov p{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:0 4px}#ui .co-gov p span{font-size:13px;white-space:nowrap}#ui .co-gov p b{margin-left:4px;font-size:15px;color:var(--sub)}#ui .co-gov p b.up{color:#0b7d59}#ui .co-gov p b.dn{color:#c22f55}

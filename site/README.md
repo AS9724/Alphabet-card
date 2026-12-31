@@ -15,6 +15,8 @@
 
 セーブデータは全ゲームで同じ場所に入るので、localStorage のキーはゲームごとに変える。
 
+`poliparty-3d` は別のリポジトリで作っている。直す時はそちらを直し、`node seito-3d/tools/site.js <ここの games/poliparty-3d>` で写す（ここでは直接直さない）。
+
 ## Alphabet Card のネット対戦
 
 - 保存場所は Firebase（Realtime Database と匿名ログイン）。接続先は `client/src/lib/online/config.ts` の `project`。`projectReady` が `false` の間、対戦ボタンは出ない

@@ -1,0 +1,15 @@
+/* 主画面を軽くする。ふだん出す文字を絞り、くわしい数字は押した時だけ */
+#ui .plate{color:inherit;text-align:left;font:inherit}.few{display:none}.few small{font-size:13px;font-weight:700;margin-left:2px}
+.mini .plate em,.mini #ui .till>span:last-child,.mini .cap,.mini .cal:not(.soon) div{display:none}
+.mini .band{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px}.mini .few{display:block;font:900 17px/1.2 var(--big);white-space:nowrap}.mini .groove{height:10px}
+#ui .layers,#ui #worldBtn{width:46px;height:46px;min-height:46px;padding:0;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--ink);box-shadow:var(--drop)}#ui #worldBtn[hidden]{display:none}.layers .ic,#worldBtn .ic{width:24px;height:24px}
+#ui .layers.on{background:var(--ink);color:#fff}#ui #worldBtn.hot{width:auto;border-radius:23px;padding:0 10px 0 11px;display:inline-flex;gap:7px;background:var(--coral)}
+#foot .layers{order:9;flex:none}.lens-now{order:8;align-self:center;padding:7px 13px;border-radius:16px;background:var(--ink);color:#fff;font-size:14px;font-weight:700}
+#ui .globe span,#ui .globe.far{display:none}#ui .globe{padding:4px;border-radius:50%}
+@media(max-width:759px){
+.mini #top{grid-template:"plate cal tape" auto "till cal tape" auto "band band band" auto/minmax(0,1fr) auto auto;gap:0 10px;padding:8px 10px 9px 14px}.mini .plate h1,.mini .plate h1.long{font-size:14px;line-height:1.3;max-width:none;white-space:nowrap}.mini .plate{min-height:22px}.mini #ui .till{min-height:28px}.mini .till .reel{font-size:22px}.mini .band{margin-top:5px}.mini .cal{gap:7px}.mini #ui .tape button,#ui.x{width:40px}.mini #ui .tape button{width:38px;height:42px}.mini .cal.soon div>span:first-child{display:none}.mini .cal.soon div{white-space:normal;width:66px}
+#foot{justify-content:flex-end}.lens{max-width:none}
+}
+#ui .layers .ic,#ui #worldBtn .ic{fill:none;stroke:currentColor}
+.mini #ui .till{flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}.mini #ui .till::after{content:"";width:11px;height:8px;background:#6fe0b8;clip-path:polygon(50% 0,100% 100%,0 100%)}.mini #ui .till.less::after{background:#ffa3a3;clip-path:polygon(0 0,100% 0,50% 100%)}
+@media(min-width:760px){#foot{justify-content:flex-end;padding-right:calc(104px + var(--sr))}.mini #ui .till{min-width:0}}
