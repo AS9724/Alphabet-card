@@ -96,7 +96,7 @@ const PARTYUI = (() => {
   const fxs = l => `<div class="tt-fx">${l.map(f => `<div class="${f.v < 0 !== (f.key === 'wind') ? 'dn' : 'up'}"><span>${f.label.replace('になる人', '').replace('（万円）', '').replace('手元の', '').replace('政策への', '')}</span><b>${val(f, 1)}</b></div>`).join('')}</div>`;
   const price = o => (o.cost ? `${H.yen(o.cost)}${o.later ? '　投票の時に払う' : ''}` : '費用なし');
   let put0 = null, ask = null, pick = [], shade = false; // put0 = いったん閉じた節目の番号
-  const names = v => ((v.line && (v.line = wan(v.line))), v.pick ? Object.assign(v, { opts: v.opts.map(o => (o.k === 'go' ? { ...o, name: '選んだ県に資金と候補者を集める' } : o)) }) : v);
+  const names = v => ((v.line && (v.line = wan(v.line))), v);
   const short = f => f.label.replace('になる人', '').replace('（万円）', '').replace('手元の', '').replace('の収支', '').replace('政策への', '').replace('いまの', '').replace('党の一体感', '一体感').replace('名前の', ''), bad = f => f.v < 0 !== (f.key === 'wind');
   const hint = o => { const up = o.fx.find(f => !bad(f)), other = f => bad(f) && f.key !== up?.key, dn = o.fx.find(other) || o.miss.find(other); return [up, dn].filter(Boolean).map(f => `<i class="${bad(f) ? 'dn' : 'up'}">${short(f)} ${f.v > 0 ? '↑' : '↓'}</i>`).join('') + (o.p !== null ? `<i class="odd">見込み ${pct(o.p)}</i>` : ''); };
   const rows = l => l.map(f => `<li class="${bad(f) ? 'dn' : 'up'}"><span>${short(f)}</span><b>${val(f)}</b></li>`).join('');
@@ -107,7 +107,7 @@ const PARTYUI = (() => {
   const TK = { local: 'elec', upper: 'elec', spot: 'elec', budget: 'diet', issue: 'diet', june: 'diet', rescue: 'alert', fund: 'alert', rift: 'alert' }; // 出来事の種類（hud.js の KIND）
   function turn() {
     const s = G.s; if (!s.turn || H.busy()) return; let v = names(R.turnView(s)), k = v.pick ? 'go' : null, back = 0; const id = s.turn.id ?? s.turn.m, small = innerWidth < 760, W = WORLD; pick = v.pick ? [...v.pick.best] : [];
-    if (v.key === 'local' && OPENING.first(s)) return local1(v, id);
+    if (v.key === 'local' && (OPENING.first(s) || v.pick.list.length <= v.pick.n)) return local1(v, id);
     let last = v; const view = () => (last = s.turn ? names(R.turnView(s, v.pick && pick.length === v.pick.n ? pick : undefined)) : last), close = () => { ask = null; if (v.pick) G.emit('change'); if (G.s.turn && (G.s.turn.id ?? G.s.turn.m) === id) put0 = id; };
     const on = (act, x) => {
       if (act === 'k') { k = x; H.refresh(); } if (act === 'add') take(+x); if (act === 'drop') { pick = pick.filter(a => a !== +x); H.refresh(); }
@@ -125,10 +125,10 @@ const PARTYUI = (() => {
     }
     H.sound('bell');
   }
-  // はじめての統一地方選。戦い方を1つ選ぶだけ。力を入れる県は、見込みの高い所にする
+  // はじめての統一地方選と、支部のある県がまだ少ない時。戦い方を1つ選ぶだけ。しぼるほど県がない時は、「しぼる」を出さない
   function local1(v, id) {
-    let k = null, sent = false; const SAY = { go: ['強い県にしぼる', '当選しやすい'], even: ['広く立てる', '名前が広まりやすい'], hold: ['今回は控えめに', 'お金を残せる'] }; WORLD.go('japan');
-    H.open('turn', { big: true, skin: 'turn', kind: 'elec', title: '<small>4月の統一地方選</small>どう戦いますか', close() { if (G.s.turn && (G.s.turn.id ?? G.s.turn.m) === id) put0 = id; }, html: () => `<div class="st-list op-way">${v.opts.map(o => `<button data-act="k" data-v="${o.k}" aria-pressed="${o.k === k}" class="${o.k === k ? 'on' : ''}"><b>${SAY[o.k][0]}${o.k === k ? `<small>${SAY[o.k][1]}</small>` : ''}</b></button>`).join('')}</div>${H.key('ok', 0, k ? 'この方針で戦う' : '1つ選ぶ', k ? H.yen(v.opts.find(o => o.k === k).cost) : '', { off: !k, cls: 'main huge' })}`,
+    let k = null, sent = false; const few = v.pick.list.length <= v.pick.n, L = v.opts.filter(o => !few || o.k !== 'go'), SAY = { go: ['県をしぼる', '当選しやすい'], even: few ? ['候補者を立てる', `支部のある${v.pick.list.map(q => q.name).join('、')}で戦う`] : ['支部のある県すべてで戦う', '名前が広まりやすい'], hold: ['今回は控える', 'お金を残せる'] }; WORLD.go('japan');
+    H.open('turn', { big: true, skin: 'turn', kind: 'elec', title: '<small>4月の統一地方選</small>どう戦いますか', close() { if (G.s.turn && (G.s.turn.id ?? G.s.turn.m) === id) put0 = id; }, html: () => `<div class="st-list op-way">${L.map(o => `<button data-act="k" data-v="${o.k}" aria-pressed="${o.k === k}" class="${o.k === k ? 'on' : ''}"><b>${SAY[o.k][0]}${o.k === k ? `<small>${SAY[o.k][1]}</small>` : ''}</b></button>`).join('')}</div>${H.key('ok', 0, k ? 'この方針で戦う' : '1つ選ぶ', k ? H.yen(v.opts.find(o => o.k === k).cost) : '', { off: !k, cls: 'main huge' })}`,
       on(a, x) { if (a === 'k') { k = x; H.sound('tap'); return H.refresh(); } if (a !== 'ok' || !k || sent) return; sent = true; const why = G.act('decide', ...(k === 'go' ? [k, [...v.pick.best]] : [k])); if (why) { sent = false; return H.wire(why, 'bad'); } H.close(true); } });
     H.sound('bell');
   }

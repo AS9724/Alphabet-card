@@ -1,7 +1,7 @@
 // 選挙の結果の盤と、秘書からの連絡（見返せる記録）。計算はせず、core.js と folk.js の知らせをそのまま見せる
 const RESULTUI = (() => {
   const $ = q => document.querySelector(q), esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), pc = (v, d = 0) => `${(v * 100).toFixed(d)}%`;
-  const KEEP = 40, FULL = 14, WAY = { own: '独自の候補を立てた', back: '推薦・応援にまわった', pass: '候補を立てなかった' }, LWAY = { go: '選んだ県に資金と候補者を集める', even: 'どの県にも同じように', hold: '今回は抑える' };
+  const KEEP = 40, FULL = 14, WAY = { own: '独自の候補を立てた', back: '推薦・応援にまわった', pass: '候補を立てなかった' }, LWAY = { go: '県をしぼって戦った', even: '支部のある県すべてで戦った', hold: '今回は控えた' };
   let G, H, R, W, tos = new Map(), sig = '';
   const party = k => (k === 0 ? G.s.party : R.RIVALS[k - 1].name), color = k => (k === 0 ? '#25b87c' : R.RIVALS[k - 1].color), when = m => `${2027 + Math.floor(m / 12)}年${m % 12 + 1}月`, PM = (v, d = 0) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(d)}`;
   const spotName = e => `${R.PREFS[e.area].name}　${e.kind === 'gov' ? '知事選' : e.house === 'up' ? '参院補欠選挙' : '補欠選挙'}`, OK = '<button class="key main huge" data-act="ok"><b>地図に戻る</b></button>';
