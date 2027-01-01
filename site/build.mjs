@@ -27,10 +27,11 @@ rmSync("dist", { recursive: true, force: true });
 const retired = new Set(site.retired);
 cpSync("games", "dist", { recursive: true, filter: f => !retired.has(f.split(/[\\/]/)[1]) });
 cpSync("assets", "dist/assets", { recursive: true, filter: f => !retired.has(f.split(/[\\/]/).pop().replace(/\.\w+$/, "")) });
-// 前のURLを開いた人は一覧へ
-for (const id of retired) {
+// 前のURLを開いた人は、外したゲームなら一覧へ、名前を変えたゲーム（site.json の moved）なら今の場所へ
+for (const [id, to] of [...[...retired].map(id => [id, ""]), ...Object.entries(site.moved ?? {})]) {
+  const url = `../${to && to + "/"}${page}`;
   mkdirSync(`dist/${id}`);
-  writeFileSync(`dist/${id}/index.html`, `<!DOCTYPE html><meta charset="utf-8"><title>${esc(site.name)}</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=../${page}"><a href="../${page}">${esc(site.name)} のトップへ</a>\n`);
+  writeFileSync(`dist/${id}/index.html`, `<!DOCTYPE html><meta charset="utf-8"><title>${esc(site.name)}</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=${url}"><a href="${url}">${esc(site.name)} へ</a>\n`);
 }
 // 本番で使わない開発用スクリプトと、4MB の元画像は公開しない
 cpSync("../dist/public", "dist/alphabet", { recursive: true, filter: f => !/__manus__|uni\.png|\.gitkeep/.test(f) });

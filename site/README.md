@@ -15,7 +15,7 @@
 
 ## ゲームを外す
 
-`site.json` の `games` から消して、`retired` に id を足す。ファイルは `games/` に残り、前のURLはトップへ移る。戻す時は逆にする。
+`site.json` の `games` から消して、`retired` に id を足す。ファイルは `games/` に残り、前のURLはトップへ移る。戻す時は逆にする。id を変えた時は `moved` に前の id と今の id を書く。
 
 セーブデータは全ゲームで同じ場所に入るので、localStorage のキーはゲームごとに変える。
 

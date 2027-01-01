@@ -3,8 +3,9 @@
   "name": "たまごま.app",
   "description": "ブラウザですぐ遊べる小さなゲームを貼り出しています。登録なし、無料、スマホでもパソコンでも。",
   "retired": ["daruma", "poliparty", "chain"],
+  "moved": { "dopa": "toitsu" },
   "games": [
-    { "id": "dopa", "title": "ドパ選挙", "time": "数分", "kind": "連鎖パズル", "text": "赤い県をタップして日本地図を塗り広げ、過半数の233議席をねらう。" },
+    { "id": "toitsu", "title": "日本統一", "time": "数分", "kind": "連鎖パズル", "text": "好きなおにぎりの具を選んで、その色で47都道府県を塗り広げる。" },
     { "id": "alphabet", "title": "Alphabet Card Game", "time": "1戦ずつ", "kind": "カードバトル", "text": "A〜Zの26枚で戦う1人用カードゲーム。どの文字も兵士になる。" },
     { "id": "poliparty-3d", "title": "POLIPARTY!", "time": "じっくり", "kind": "政党と政権の経営", "text": "党をつくり、選挙に勝ち、国を動かす。3Dの日本地図で遊ぶ。" }
   ]
