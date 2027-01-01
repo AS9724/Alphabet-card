@@ -1,0 +1,40 @@
+// 世の中の話題と視察の画面。話題のある県には地図の上に印が立つ。計算は trend.js
+const TRENDUI = (() => {
+  let G, H, W, pins = null, sig = ''; const T = TREND, esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), later = f => { H.close(true); setTimeout(f, 30); };
+  const P = { film: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M8 6l-2 4M13 6l-2 4M18 6l-2 4"/>', ball: '<circle cx="12" cy="12" r="9"/><path d="M6 5.5c3 4 3 9 0 13M18 5.5c-3 4-3 9 0 13"/>', cup: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3c0 3-1 5-3.5 5M12 14v4M8 20h8"/>', note: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>', game: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 13.5h.01"/>', food: '<path d="M3 11h18a9 9 0 0 1-18 0zM8 20h8M9 3c-1 2 1 3 0 5M14 3c-1 2 1 3 0 5"/>', paw: '<ellipse cx="12" cy="16" rx="4.5" ry="3.5"/><circle cx="6" cy="10.5" r="1.8"/><circle cx="10" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18.3" cy="10.5" r="1.8"/>', bus: '<rect x="4" y="4" width="16" height="13" rx="2.5"/><path d="M4 11h16M8 20v-3M16 20v-3"/>', snow: '<path d="M12 3v18M4.2 7.5l15.600 9M19.8 7.5l-15.600 9"/>', sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3L7 7M17 17l1.700 1.700M18.700 5.3L17 7M7 17l-1.700 1.700"/>', bag: '<path d="M5 8h14l1 12H4zM9 8a3 3 0 0 1 6 0"/>', heart: '<path d="M12 20C4 14 3 10 5 7c2-2.5 5.5-2 7 1 1.5-3 5-3.5 7-1 2 3 1 7-7 13z"/>', book: '<path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14"/>', fish: '<path d="M3 12c4-6 11-6 14 0-3 6-10 6-14 0zM17 12l4-4v8zM7.5 11h.01"/>', house: '<path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/>', work: '<path d="M4 20V10l5 3v-3l5 3v-3l6 3v7zM8 17h.01M12 17h.01M16 17h.01"/>' };
+  const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k] || P.work}</svg>`, left = x => `あと${x.till - G.s.m}か月`;
+  const planned = a => { const p = G.s.drive?.plan; return !!p && p.type === 'tour' && p.area === a; };
+  const head = () => { const l = T.list(G.s); return l.length ? `${l.at(-1).pref}　${l.at(-1).tag}` : 'いまは静か'; };
+  const card = x => `<div class="tr-card ${x.bad ? 'bad' : ''}"><i>${icon(x.ic)}</i><div><small>${x.tag}　${x.pref}</small><b>${esc(x.title)}</b><span>${esc(x.text)}</span></div></div>`;
+  // ---- 話題を1つ ----
+  function open(id) {
+    const x = T.list(G.s).find(q => q.id === id); if (!x) return list(); G.s.trend.list.find(q => q.id === id).seen = 1;
+    H.open('trend', { big: true, skin: 'turn', title: '世の中の話題', html() { const s = G.s, on = planned(x.a), w = on ? null : DRIVE.bad(s, { type: 'tour', area: x.a }); return `${card(x)}${SEC.line(x.say)}${s.over || s.called ? '' : H.key('go', 0, on ? '来月、視察に行く予定です' : `${x.pref}を視察する`, on ? '' : w || `${H.yen(DRIVE.fee(s, 'tour'))}　来月の予定${s.drive?.plan ? 'を替える' : 'に入れる'}`, { off: on || w, cls: 'main huge' })}`; },
+      on(a) { if (a === 'go' && !G.drive('set', { type: 'tour', area: x.a })) { H.sound('bell'); H.close(); } } });
+  }
+  function list() { H.open('trends', { big: true, skin: 'turn', title: '世の中の話題', html() { const l = T.list(G.s); return `${l.length ? l.map(x => `<button class="tr-row" data-act="one" data-v="${x.id}">${card(x)}<em>${left(x)}</em></button>`).join('') : SEC.line('今月は、静かですね。')}${H.key('book', 0, '視察の手帳', `${T.count(G.s)}／47`, { cls: 'plain' })}`; }, on(a, v) { if (a === 'one') later(() => open(+v)); if (a === 'book') later(book); } }); }
+  // ---- 視察。会った人の顔と言葉 ----
+  function meet() {
+    const q = T.meeting(G.s); if (!q) return; const who = FOLK.guest(G.s, 9000 + q.id); let way = null, done = null;
+    H.open('tour', { big: true, fixed: true, skin: 'turn', title: `<small>${q.pref}の視察</small>${esc(q.place)}`, html() {
+      const scene = `<div class="tr-scene ${q.bad ? 'bad' : ''}"><i class="bg">${icon(q.ic)}</i>${FACES.html(who, 'big')}<p><small>${esc(q.role)}</small><b>${esc(who)}さん</b></p></div>`;
+      if (done) return `${scene}<div class="tr-got"><b>${done.trust ? `政策への信頼 +${(done.trust * 100).toFixed(1)}%` : done.rate ? `内閣支持率 +${done.rate}%` : done.aware ? `党の知名度 +${(done.aware * 100).toFixed(1)}%` : `手伝う人 +${done.help}人`}</b>${done.first ? `<span>視察の手帳に、${q.pref}を書きました　${T.count(G.s)}／47</span>` : ''}</div>${SEC.line(q.bad ? 'いまの話、そのまま書きとめました。' : 'おみやげ、買いすぎました。')}${H.key('end', 0, '地図に戻る', '', { cls: 'main huge' })}`;
+      return `${scene}<blockquote class="tr-say">${esc(q.say)}</blockquote><div class="tr-way">${Object.entries(T.WAY).map(([k, x]) => `<button data-act="way" data-v="${k}" aria-pressed="${k === way}" class="${k === way ? 'on' : ''}"><b>${x.name}</b>${k === way ? `<span>${k === 'join' && G.s.gov ? '内閣支持率' : x.gain}が上がる</span>`.replace('手伝う人が上がる', '手伝う人が増える') : ''}</button>`).join('')}</div>${H.key('go', 0, 'こう過ごす', way ? '' : '1つ選ぶ', { off: !way, cls: 'main huge' })}`; },
+      on(a, v) { if (a === 'way') { way = v; H.sound('tap'); H.refresh(); } if (a === 'go' && way && !done) { done = G.greet(way); if (!done) return H.close(); H.sound('bell'); H.note(`${q.pref}を視察し、${q.role}の${who}さんに会いました`, 'good', () => page(q.a)); H.refresh(); } if (a === 'end') H.close(); } });
+  }
+  // ---- 視察の手帳 ----
+  function book(at = null) {
+    H.open('tourbook', { big: true, skin: 'turn', title: () => `<small>${T.count(G.s)}／47</small>視察の手帳`, html() { const b = T.box(G.s).book; if (at === null || !b[at]) at = Object.keys(b).length ? +Object.keys(b).sort((x, y) => b[y].m - b[x].m)[0] : null; return `${at === null ? SEC.line('まだ、まっさらです。行った県のページが増えていきます。') : said(at)}<div class="tr-book">${G.R.BLOCKS.flatMap(x => x.prefs).map(a => `<button data-act="p" data-v="${a}" class="${b[a] ? 'ok' : ''} ${a === at ? 'on' : ''}" ${b[a] ? '' : 'disabled'}>${G.R.PREFS[a].name}</button>`).join('')}</div>`; }, on(a, v) { if (a === 'p') { at = +v; H.sound('tap'); H.refresh(); } } });
+  }
+  const page = a => book(a), said = a => { const q = T.box(G.s).book[a], x = T.meeting(G.s, { ...q, a }), who = FOLK.guest(G.s, 9000 + q.id); return `<div class="tr-note">${FACES.html(who)}<p><small>${2027 + Math.floor(q.m / 12)}年${q.m % 12 + 1}月　${x.pref}　${esc(x.place)}</small>${esc(x.say)}<small>${esc(x.role)}　${esc(who)}さん</small></p></div>`; };
+  // 新しい話題は、秘書が吹き出しで1度だけ話す
+  const hint = () => { const s = G?.s, x = s && T.list(s).filter(q => !s.trend.list.find(y => y.id === q.id).seen && s.m - q.m <= 1).at(-1); return x && !s.called && !s.over ? { text: x.title, facts: [x.text], cta: 'くわしく聞く', go: () => open(x.id) } : null; };
+  // 地図の印
+  function pin() {
+    const s = G.s, show = s && !H.pan && !G.modal && !G.night && !s.over && !s.called && !W.hideFlags && G.view.level !== 'nagata' && !document.body.classList.contains('intro'), l = show ? T.list(s) : [], k = l.map(x => x.id).join(); if (k !== sig) { sig = k; pins.innerHTML = l.map(x => `<button data-id="${x.id}" class="${x.bad ? 'bad' : ''}" aria-label="${esc(x.title)}">${icon(x.ic)}</button>`).join(''); }
+    l.forEach((x, i) => { const q = W.toScreen(W.anchor[x.a]), e = pins.children[i]; e.hidden = !q.ok || (!!s.gov && q.x < 190 && q.y < 370) || q.y < 110 || q.y > innerHeight - 90 || q.x < 20 || q.x > innerWidth - 20; if (!e.hidden) e.style.transform = `translate(${Math.round(q.x - 22)}px,${Math.round(q.y - 84)}px)`; }); requestAnimationFrame(pin);
+  }
+  function init(g, w, hud) { G = g; W = w; H = hud; const ui = document.getElementById('ui'); ui.insertAdjacentHTML('afterbegin', '<div id="pins"></div>'); pins = document.getElementById('pins'); pins.onclick = e => { const b = e.target.closest('button'); if (b && !H.busy() && !G.modal) { H.sound('tap'); open(+b.dataset.id); } }; requestAnimationFrame(pin);
+    setInterval(() => { const s = G.s; if (s?.trend?.meet && !H.pan && !G.modal && !G.night && !s.turn && !s.called && !s.over && !H.busy() && !document.body.classList.contains('intro')) meet(); }, 400); G.on('tick', () => { G.s.hello = 1; }); }
+  return { init, open, list, meet, book, hint, head, icon };
+})();
