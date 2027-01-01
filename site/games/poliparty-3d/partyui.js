@@ -344,7 +344,7 @@ ${way || (r === 'ele' && s.deleg && !s.staff.sec) ? `<div class="sf-give"><p cla
 
   // back: 閉じた後に戻る画面
   function open(back) {
-    ids = [...(G.s.planks || [])]; tip = ''; H.open('planks', { big: true, skin: 'planks', title: G.s.gov ? '政権公約をまとめる' : '公約をまとめる', html: shell(), close() { root = null; if (drag?.g) drag.g.remove(); drag = null; clearTimeout(tipT); if (back) setTimeout(back, 0); },
+    ids = [...(G.s.planks || [])]; tip = ''; H.open('planks', { big: true, skin: 'planks', title: (G.s.gov ? '政権公約を' : '公約を') + (G.s.planks ? '見直す' : 'まとめる'), html: shell(), close() { root = null; if (drag?.g) drag.g.remove(); drag = null; clearTimeout(tipT); if (back) setTimeout(back, 0); },
       on(act, v, el) { if (act === 'part') part(v, el || root.querySelector(`[data-v=${v}]`)); if (act === 'survey') { G.act('survey'); H.sound('bell'); all(); } if (act === 'set') { const l = [...ids], r = R.manifesto(G.s, l).rank; if (!G.act('setManifesto', l)) { H.sound('fanfare'); H.close(); H.wire?.(`${G.s.gov ? '政権公約' : '公約'}を発表しました。評価は${r}`, 'good'); } } } });
     root = $('#pan .mk'); all();
   }

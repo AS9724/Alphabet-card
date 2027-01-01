@@ -64,7 +64,7 @@ ${res.moves.length ? `<div class="co-moves">${res.moves.map(x => `<button class=
     if (s.coached === undefined) { s.coached = s.m > 12 ? s.m - 12 : s.m; if (s.m <= 12 && s.vote - s.m > 1) later(open); }
   }
   // 入口は秘書の画面だけ。can=いま相談できるか、hot=1年以上相談していない
-  const can = () => { const s = G?.s; return !!s && !OPENING.on(s) && !s.over && !s.called && !s.turn && (s.gov ? !s.gov.first : s.m >= 3); }, hot = () => can() && G.s.m - (G.s.coached ?? G.s.m) >= 12;
+  const can = () => { const s = G?.s; return !!s && !s.over && !s.called && !s.turn && (s.gov ? !s.gov.first : s.m >= 3); }, hot = () => can() && G.s.m - (G.s.coached ?? G.s.m) >= 12;
   function init(g, w, hud) {
     G = g; W = w; H = hud; R = G.R; C = COACH;
     G.on('tick', tick); G.on('event', e => { if (e.type === 'duty') report(e); if (e.type === 'omen') { if (G.s.omened) H.wire(`前ぶれ「${R.WAVES[G.s.omen.kind].name}」`, 'good', omen); else { G.s.omened = true; later(omen); } } if (e.type === 'wave') { if (e.on || e.miss) later(() => wave(e)); else wave(e); } }); G.on('new', () => { job++; tick(); });
