@@ -14,7 +14,7 @@
     const L = [], money = spare(s), room = Math.floor(R.hands(s) * 1.05 - R.offices(s));
     const effort = goal => t => { const was = { ...t.eff }; for (const k of KEYS) if (goal[k] < t.eff[k]) R.setEffort(t, k, goal[k]); for (const k of KEYS) if (goal[k] > t.eff[k]) R.setEffort(t, k, goal[k]); return KEYS.some(k => t.eff[k] !== was[k]); };
     const used = KEYS.reduce((a, k) => a + s.eff[k], 0), left = R.power(s) - used;
-    for (const k of KEYS) { const top = Math.min(4, s.eff[k] + Math.max(left, 0)); if (top > s.eff[k]) L.push({ id: 'eff:' + k, to: 'hq', name: `「${LABEL[k]}」に入れる力を「${STEP[top]}」に`, go: effort({ ...s.eff, [k]: top }) }); else for (const j of KEYS) if (j !== k && s.eff[j] > 1 && s.eff[k] < 4) L.push({ id: `eff:${k}<${j}`, to: 'hq', name: `「${LABEL[j]}」の力を「${LABEL[k]}」へ移す`, go: effort({ ...s.eff, [j]: s.eff[j] - 1, [k]: s.eff[k] + 1 }) }); }
+    for (const k of KEYS) { const top = Math.min(4, s.eff[k] + Math.max(left, 0)); if (top > s.eff[k]) L.push({ id: 'eff:' + k, to: 'hq', name: `${LABEL[k]}の活動を「${STEP[top]}」にする`, go: effort({ ...s.eff, [k]: top }) }); else for (const j of KEYS) if (j !== k && s.eff[j] > 1 && s.eff[k] < 4) L.push({ id: `eff:${k}<${j}`, to: 'hq', name: `「${LABEL[j]}」の力を「${LABEL[k]}」へ移す`, go: effort({ ...s.eff, [j]: s.eff[j] - 1, [k]: s.eff[k] + 1 }) }); }
     if (room > 0 && !s.deleg) for (const n of [...new Set([Math.min(3, room), Math.min(10, room), Math.min(30, room)])]) L.push({ id: 'open:' + n, to: 'map', name: `支部を${n}か所ふやす`, go: t => open(t, n) > 0 });
     for (const id in R.GROUPS) if (!R.pactWhy(s, id)) L.push({ id: 'pact:' + id, to: 'guild', name: '団体と政策協定を結ぶ（相手は自分で選ぶ）', go: t => !R.pact(t, id) });
     for (const id in R.BETS) if (!R.betWhy(s, id)) L.push({ id: 'bet:' + id, to: 'hq', p: R.betPlan(s, id).p, name: `大きな計画「${R.BETS[id].name}」を始める`, go: t => typeof R.bet(t, id) !== 'string' });
@@ -24,7 +24,7 @@
     if (!s.planks && s.m > 5) { const ids = pledge(s); L.push({ id: 'pledge', to: 'institute', name: '公約をまとめて発表する', go: t => !R.setManifesto(t, ids) }); }
     { const n = (s.aid || 0) + 1; if (n < 4 && !R.aidWhy(s, n) && R.dutySpare(s) > R.must(s) * 6) L.push({ id: 'aid:' + n, to: 'hq', name: `支部長の活動費を${R.AID[n].name}にする`, go: t => !R.setAid(t, n) }); }
     if ((s.rift || 0) > 30 && !R.sootheWhy(s)) L.push({ id: 'soothe', to: 'hq', name: '地方を回り、党内の不満を聞く', go: t => !R.soothe(t) });
-    if (!R.waveWhy(s)) L.push({ id: 'drive', to: 'hq', name: '候補者の公募と集会で、波に備える', go: t => !R.waveDrive(t) });
+    if (!R.waveWhy(s)) L.push({ id: 'drive', to: 'hq', name: '各地で集まりを開き、応援してくれる人に会う', go: t => !R.waveDrive(t) });
     if (!R.lendWhy?.(s) && s.cash < R.fixed(s) * 4) L.push({ id: 'lend', to: 'bank', name: '支援者から資金を借りる', go: t => !R.lend(t) });
     if (R.appealGot(s) > 400 && s.tired < 0.35) L.push({ id: 'appeal', to: 'studio', name: '小口の寄付を呼びかける', go: t => !R.appeal(t) });
     return L.map(x => { const t = copy(s); let ok = false; try { ok = x.go(t); } catch { ok = false; } return ok && { ...x, t, cost: Math.round(s.cash - t.cash), month: Math.round(R.profit(t) - R.profit(s)) }; }).filter(x => x && (x.cost <= Math.max(money, 0) || x.cost <= 0));

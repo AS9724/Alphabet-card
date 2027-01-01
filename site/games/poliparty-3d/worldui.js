@@ -95,7 +95,7 @@ const WORLDUI = (() => {
           </div>
           <div class="wu-card">
             <div class="wu-head"><b>${esc(l.name)}</b><span>${esc(l.who)}</span><em>関係 ${l.rel}・${esc(l.word)}</em></div>
-            <p class="wu-desc">${esc(l.good)}／${esc(dealtText)}</p>
+            <p class="wu-desc">${esc(l.good)}${l.dealt ? `／${esc(dealtText)}` : ''}</p>
             <div class="wu-actions">
               ${cur.event ? `<button class="key hot" data-act="ev"><b>出来事に答える</b><small>あと${cur.event.left}か月</small></button>` : ''}
               ${G.s.gov ? `<button class="key main" data-act="summit"><b>首脳会談へ</b></button>` : ''}
@@ -135,7 +135,7 @@ const WORLDUI = (() => {
             <div class="wu-opt-top">${cur.gov && o.p !== undefined ? `<span class="wu-odds"><b>${Math.round(o.p * 100)}%</b><small>見込み</small></span>` : ''}<strong>${esc(o.name)}</strong></div>
             ${H.fit(o.hint, o.fit)}${H.fx({ up: Math.round((o.pop || 0) * 0.5) * 0.6, triad: { grow: o.triad?.grow }, rel: o.rel, tense: o.tense, pay: o.cost })}${H.who(o.good, o.bad)}
           </button>`).join('')}</div>
-          <p class="wu-note">${cur.left}か月で決めないと「${esc(cur.opts[2].name)}」になり、内閣の支持が2下がります</p>
+          <p class="wu-note">％は、うまくいく見込み。${cur.left}か月で決めないと、いちばん見込みの高いものになります</p>
         </div>`;
       },
       on(act, k) {
