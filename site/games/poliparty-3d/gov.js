@@ -584,15 +584,15 @@ const GOV = (() => {
       { key: 'hold', name: plank ? '公約を変えずに説明する' : '説明して、このまま続ける', p, up: out ? 0 : 1.5, dn: out ? 0 : -4, pay: 0, cash: 0, why: null, glad: l.glad, sad: l.sad, fx: { trust: 0.02, hype: out ? 0.05 : 0 }, bad: { trust: -0.01, hype: out ? -0.06 : 0 } }] };
   }
   const losers = (id, f) => { const x = LAW[id].fx.area || {}; PREF.forEach((p, i) => { if (x[p.block] < 0) f(i); }); };
-  function side(s, how, auto) { // auto=答えないまま3か月。説明が届かなかったのと同じ
-    const w = sideView(s); if (!w) return 'いまは返事を待っている意見がない'; const o = w.opts.find(x => x.key === how); if (!o) return '3つから選ぶ'; if (o.why && !auto) return o.why; const n = nation(s), l = { ...LAW[w.id], glad: w.glad, sad: w.sad }, got = n.laws[w.id], before = s.gov?.approve ?? null, t0 = trust(s), ok = how !== 'hold' ? true : !auto && rnd(s) < w.p, fx = ok ? o.fx : o.bad;
+  function side(s, how, auto) { // auto=答えないまま3か月。党がいつもの立場で説明する
+    const w = sideView(s); if (!w) return 'いまは返事を待っている意見がない'; const o = w.opts.find(x => x.key === how); if (!o) return '3つから選ぶ'; if (o.why && !auto) return o.why; const n = nation(s), l = { ...LAW[w.id], glad: w.glad, sad: w.sad }, got = n.laws[w.id], before = s.gov?.approve ?? null, t0 = trust(s), ok = how !== 'hold' ? true : rnd(s) < w.p, fx = ok ? o.fx : o.bad;
     if (o.pay) n.once += o.pay; if (o.cash) s.cash -= o.cash; if (fx.trust) s.trust = clamp((s.trust ?? 0.2) + fx.trust, 0, 1); if (fx.hype) s.hype = clamp(s.hype + fx.hype, -0.5, 0.8);
     const heal = () => losers(w.id, i => { s.areaMood[i] = clamp(s.areaMood[i] + 2, -12, 12); });
     if (w.kind === 'law' && got) { if (how === 'fix') { heal(); got.mend = true; } if (how === 'ease') { heal(); const k = got.share ?? 1, d = k * 0.35, x = l.fx; got.share = k - d; if (l.rev) n.cut = (n.cut || 0) - l.cost * d; else n.law -= l.cost * d; if (x.pot || x.price) n.fx.push({ at: 6, pot: -(x.pot || 0) * d, price: -(x.price || 0) * d }); got.mend = true; } if (how !== 'hold' && SIDE[w.id][4]) n.dem -= (SIDE[w.id][4].dem || 0) * 0.7; }
     if (s.gov) pop(s, ok ? o.up : o.dn); s.side = null; s.lastSide = s.m; return s.sideLast = { kind: 'side', how, ok, auto: !!auto, name: w.name, label: o.name, glad: ok ? o.glad : l.sad, sad: ok ? o.sad : l.glad, art: w.art, before, trust: [t0, trust(s)], pay: o.pay, cash: o.cash, out: w.out };
   }
   function sideTick(s) {
-    const out = [], r = s.side; if (r) { if (r.kind === 'law' ? !nation(s).laws[r.id] : s.gov || !(s.planks || []).includes(r.plank)) s.side = null; else if (s.m >= r.until) { const x = side(s, 'hold', true); out.push({ type: 'gov:sided', name: x.name }); } return out; }
+    const out = [], r = s.side; if (r) { if (r.kind === 'law' ? !nation(s).laws[r.id] : s.gov || !(s.planks || []).includes(r.plank)) s.side = null; else if (s.m >= r.until) { const x = side(s, 'hold', true); out.push({ type: 'gov:sided', name: x.name, ok: x.ok }); } return out; }
     if (s.called || s.turn || s.gov?.crisis || s.gov?.review || s.gov?.revolt || s.vote - s.m < 2 || s.m - (s.lastSide ?? -99) < (s.gov ? SIDES.gap : SIDES.gapOut)) return out; const x = sideNext(s); if (!x) return out;
     s.side = { ...x, until: s.m + SIDES.open }; if (x.kind === 'law') { const n = nation(s), q = SIDE[x.id][4] || {}; n.laws[x.id].side = s.m; n.dem += q.dem || 0; n.shock += q.price || 0; losers(x.id, i => { s.areaMood[i] = clamp(s.areaMood[i] - 2, -12, 12); }); if (s.gov) pop(s, -1.5); } else s.sided = [...(s.sided || []), x.plank]; out.push({ type: 'gov:side', id: x.id }); return out;
   }

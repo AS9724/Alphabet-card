@@ -101,7 +101,7 @@ const ABROAD = (() => {
       out.push({ type: 'world', result: true, id: z.id, k: z.k, ok, d: Math.round(d), p: z.p, name: z.name, title: z.title, calm: !!z.calm });
     }
     if (w.ev && !s.gov) { const r = decide(s); out.push({ type: 'world', news: true, ...r }); } // 答えるのは政権。野党の時は、政府の対応が知らせで届く
-    else if (w.ev && s.m >= w.ev.until) { const r = answer(s, 2, true); out.push({ type: 'world', on: false, auto: true, ...r }); }
+    else if (w.ev && s.m >= w.ev.until) { const k = [0, 1, 2].map(k => [k, preview(s, k)]).sort((a, b) => b[1].p - a[1].p || a[1].cost - b[1].cost)[0][0], r = answer(s, k, true); /* 開かなければ、いちばん見込みのある道を政府が選ぶ */ out.push({ type: 'world', on: false, auto: true, ...r }); }
     else if (!w.ev && s.m >= w.next && s.vote - s.m > 2 && !s.turn) { const l = EVENTS.filter(e => !w.seen.includes(e.id)).flatMap(e => Array(e.when ? Math.round(5 * angry(w, q, e.when)) : e.id === 'sea' ? 1 + Math.round(3 * q.gap) : 1).fill(e)), e = l[Math.floor(rnd(w) * l.length)]; w.seen = [...w.seen, e.id].slice(-4); bump(w, e.hit, e.land); w.ev = { id: e.id, from: s.m, until: s.m + 3 }; out.push(s.gov ? { type: 'world', on: true, id: e.id, name: e.name } : { type: 'world', news: true, ...decide(s) }); }
     return out;
   }
@@ -117,8 +117,8 @@ const ABROAD = (() => {
     if (s.gov) {
       bump(w, x, e.land); s.gov.owe = (s.gov.owe || 0) + cost; if (s.nation) { s.nation.pot += x.pot || 0; s.nation.dem += x.dem || 0; }
       if (e.id === 'sea' && k === 0) w.push = Math.min(0.5, (w.push || 0) + 0.25);
-      const up = auto ? -3 : Math.round((x.pop || 0) * 0.5); s.gov.approve = clamp(s.gov.approve + up * 0.6, 3, 92); s.gov.glow = (s.gov.glow || 0) + up * 0.7;
-      w.wait = { id: e.id, k, at: s.m + 6, p: auto ? 0.15 : p.p, calm: cost <= 0.15 && p.fit, name, title: e.name }; r.p = p.p; r.d = up;
+      const up = Math.round((x.pop || 0) * 0.5); s.gov.approve = clamp(s.gov.approve + up * 0.6, 3, 92); s.gov.glow = (s.gov.glow || 0) + up * 0.7;
+      w.wait = { id: e.id, k, at: s.m + 6, p: p.p, calm: cost <= 0.15 && p.fit, name, title: e.name }; r.p = p.p; r.d = up;
     }
     w.past = [{ m: s.m, id: e.id, k, name }, ...w.past].slice(0, 12); w.ev = null; w.next = s.m + 11 + Math.floor(rnd(w) * 9); return r;
   }

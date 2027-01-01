@@ -1,8 +1,9 @@
 // 世の中の話題（映画、スポーツ、食べ物、町の困りごと）と、代表の視察。文とできごとだけを持つ。画面は trendui.js
 // 作品・チーム・人は、すべて架空。実在の題名や会社は入れない。会った人の言葉は、暮らしの様子だけを話し、特定の政策をすすめない
-// s.trend = { seed, list:[{id, k 種類, n 文の番号, a 県, m, till, seen}], wait, used:[最近の種類], book:{県:{m, n}}, meet:{a, m, k, n, id} 会っている人（答え待ち） }
+// ニュース（list）、党への陳情（asks）、自分で選んだ県の3つから、見に行く先を決める。陳情は、会った人の予算や法律の手紙（letters.js）にもつながる
+// s.trend = { asks:[{id, a, k 'home'|'town', n, m, till, seen}], seed, list:[{id, k 種類, n 文の番号, a 県, m, till, seen}], wait, used:[最近の種類], book:{県:{m, n}}, meet:{a, m, k, n, id} 会っている人（答え待ち） }
 const TREND = (() => {
-  const R = typeof CORE !== 'undefined' ? CORE : require('./core.js'), P = R.PREFS, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), LAST = 3;
+  const R = typeof CORE !== 'undefined' ? CORE : require('./core.js'), P = R.PREFS, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), LAST = 4, WAIT = 6; // ニュースの続く月数、陳情の待ってくれる月数
   const at = names => names.split(' ').map(n => P.findIndex(p => p.name === n)).filter(a => a >= 0), BALL = at('北海道 宮城 埼玉 千葉 東京 神奈川 愛知 大阪 兵庫 広島 福岡'), RURAL = P.filter(p => p.city < 0.36).map(p => p.id), SNOW = at('北海道 青森 秋田 山形 新潟 富山 石川 福井 長野'), BEAR = at('北海道 青森 秋田 岩手 山形 福島 長野 富山'), TOUR = at('京都 沖縄 東京 神奈川 大阪 北海道 長野 山梨 奈良'), FRUIT = at('愛媛 和歌山 熊本 宮崎 鹿児島 青森 長野'), SEA = at('北海道 岩手 宮城 三重 長崎 高知 島根 鳥取 石川 静岡');
   // ic 絵、t 題、s 説明、w 秘書のひとこと、spot [場所, 会う人, 言葉]、on 何月に出るか、in どの県に出るか。{a} は県の名前、{t} は作品や食べ物の名前
   const KIND = {
@@ -21,6 +22,10 @@ const TREND = (() => {
     food: { ic: 'food', tag: '食べ物', names: ['黒ごま焼きそば', '塩レモン鍋', '味噌プリン', '三色いなり', '揚げ出しバーガー'], t: '{a}の「{t}」に全国から行列', s: '一つの動画から、週末の売り上げが20倍になりました', w: '視察ですよね。視察なら、私も行きます。', spot: ['行列のできる店', '店の二代目', '父の代から同じ味です。変わったのは、隣の席の人が写真を撮るようになったことだけ。'] },
     zoo: { ic: 'paw', tag: '動物園', names: ['ペンギン', 'カワウソ', 'レッサーパンダ', 'ゾウ'], t: '{a}の動物園で、{t}の赤ちゃんが誕生', s: '名前の募集に、3万通が集まりました', w: '名前の案、三つ送りました。落ちました。', spot: ['動物園の裏側', '飼育員', '生まれた夜は、三人で泊まり込みでした。人より手がかかります。うちの子には内緒ですけど。'] },
     science: { ic: 'cup', tag: '発明', t: '{a}の高校生が、世界の発明大会で金賞', s: '使い終わった漁の網から、丈夫な布を作りました', w: '私の高校時代は、焼きそばパンの研究をしていました。', spot: ['高校の理科室', '理科部の部長', '失敗の記録が、ノートで十一冊あります。金賞は、十二冊目の三ページ目です。'] },
+    festival: { ic: 'note', tag: '祭り', on: [6, 7], t: '{a}の夏祭りに、過去最多の人出', s: '3年ぶりに、山車が全部そろいました', w: '浴衣で行っていいですか。だめですか。', spot: ['山車の倉庫', '祭りの保存会長', '引く子が足りなくて、隣の町にも声をかけました。来年は、向こうの祭りを手伝いに行きます。'] },
+    space: { ic: 'cup', tag: '宇宙', t: '{a}の町工場の部品が、月へ', s: '探査機の足に使う、小さなばねです', w: '月って、出張手当は出るんでしょうか。', spot: ['ばねの町工場', '設計した人', '百二十本作って、月へ行くのは四本です。残りは、うちの社員のお守りになりました。'] },
+    museum: { ic: 'film', tag: '展覧会', t: '{a}の美術館に、4時間待ちの列', s: '蔵で見つかった、300年前の絵が並んでいます', w: '並ぶのは得意です。代わりに並びましょうか。', spot: ['美術館の収蔵庫', '学芸員', '持ち主の方は、ずっと座布団の下に敷いていたそうです。しわを伸ばすのに、二年かかりました。'] },
+    board: { ic: 'cup', tag: 'スケートボード', on: [4, 5, 6, 7, 8, 9], t: '{a}の16歳が、世界大会で優勝', s: '練習場は、使われなくなった市場の屋根の下です', w: '事務所の廊下で、まねをした人がいます。私ではありません。', spot: ['市場の跡の練習場', '場所を貸した人', 'うるさいと思って、初めは断ったんです。いまは私が、いちばん前で見ています。'] },
     bus: { ic: 'bus', tag: '町の困りごと', bad: 1, in: RURAL, t: '{a}で、路線バスが12本なくなる', s: '運転士が集まらず、通学と通院の足が消えます', w: '私の祖母も、あのバスで病院に通っていました。', spot: ['終点のバス停', '毎日乗っている人', '病院は十時から。次のバスは十三時半。診てもらうのは五分です。'] },
     snow: { ic: 'snow', tag: '大雪', bad: 1, on: [11, 0, 1], in: SNOW, t: '{a}で記録的な大雪', s: '国道が止まり、店の棚から牛乳とパンが消えました', w: '長靴を用意しました。代表の分もあります。', spot: ['雪に埋まった集落', '除雪の作業員', '朝二時から出て、終わる頃にはまた積もってる。この班で、六十より下はおれだけだ。'] },
     heat: { ic: 'sun', tag: '猛暑', bad: 1, on: [6, 7, 8], t: '{a}で、40度近い日が続く', s: '部活動も工事も、昼のあいだは止まっています', w: '水を持ちましたか。帽子も。塩あめも入れておきます。', spot: ['体育館の避難所', '中学校の先生', '冷房があるのは、校舎で二部屋だけ。全校で交代しながら入っています。'] },
@@ -30,6 +35,10 @@ const TREND = (() => {
     school: { ic: 'book', tag: '町の困りごと', bad: 1, in: RURAL, on: [0, 1, 2], t: '{a}で、小学校6校が閉校へ', s: '150年続いた学校も、この春で終わります', w: '校歌を、最後に録音して残すそうです。', spot: ['最後の卒業式を待つ小学校', '校長先生', '卒業生は三人。在校生は一人。その子は、四月から片道五十分のバスです。'] },
     fruit: { ic: 'food', tag: '農業', bad: 1, on: [8, 9], in: FRUIT, t: '台風で、{a}の果物が落ちる', s: '収穫の一週間前でした', w: '落ちた果物で作ったジャム、事務所で買いました。', spot: ['風の通った果樹園', '果樹農家', '木は無事です。だから来年もやれる。問題は、来年までの暮らしなんです。'] },
     fish: { ic: 'fish', tag: '漁業', bad: 1, in: SEA, t: '{a}の港で、いつもの魚がとれない', s: '代わりに、南の海の魚が網に入っています', w: '食べ方のわからない魚が、並んでいたそうです。', spot: ['夜明け前の港', '漁師', '名前も知らん魚がとれる。うまいんだが、市場で値がつかない。まず、名前を覚えてもらわんと。'] },
+    price: { ic: 'bag', tag: '物価', bad: 1, t: '食べ物の値上がりで、{a}の給食が悩む', s: '同じお金で出せるおかずが、1品減りました', w: 'お弁当、ごはんを多めにしてしのいでいます。', spot: ['給食を作る調理場', '栄養士', '肉を豆に替えて、味を濃くして。子どもは気づかないと思ったら、手紙で褒められました。'] },
+    scam: { ic: 'house', tag: '事件', bad: 1, t: '{a}で、家族を名乗る詐欺が急に増える', s: 'この1か月で、被害は40件を超えました', w: '私からの電話も、一度は疑ってくださいね。', spot: ['コンビニのレジ', '被害を止めた店員', '電話を切らずに機械の前に立っている人がいたら、声をかけます。怒られることもあります。それでもです。'] },
+    flu: { ic: 'heart', tag: '流行', bad: 1, on: [11, 0, 1], t: '{a}で、学級閉鎖が相次ぐ', s: '感染症がはやり、小児科に朝から列ができています', w: '手、洗いましたか。もう一回お願いします。', spot: ['小児科の待合室', '受付の人', '朝の予約は、二分でいっぱいになります。電話の向こうで泣いている声が、いちばんこたえます。'] },
+    storm: { ic: 'sun', tag: '停電', bad: 1, on: [6, 7, 8], t: '雷で、{a}の3万戸が停電', s: '信号が消え、冷蔵庫も止まりました', w: '懐中電灯の電池、全部替えておきました。', spot: ['復旧の終わった変電所', '作業の班長', '明かりが戻った時、遠くの団地から拍手が聞こえたんです。あれがあるから、やめられません。'] },
     empty: { ic: 'house', tag: '町の困りごと', bad: 1, in: RURAL, t: '{a}で、空き家が5軒に1軒', s: '持ち主のわからない家が、片づけられずに残っています', w: '住みたい人もいるのに、もったいないですよね。', spot: ['空き家の並ぶ通り', '自治会長', '持ち主を探したら、孫とひ孫で十七人。はんこを集めるのに、三年かかりました。'] },
   };
   // はじめて訪ねた県で会う人
@@ -47,26 +56,34 @@ const TREND = (() => {
   };
   // 二度目からの県で会う人
   const TOWN = [['全校11人の小学校', '小学校の先生', '運動会は、町の人みんなで走ります。赤組のほうが、平均年齢が十歳高いんですよ。'], ['駅前の商店街', '豆腐屋の店主', 'シャッターの内側に、まだ人が住んでる店も多いんです。貸したくても、貸せなくて。'], ['介護施設', '介護士', '夜は一人で、ひと晩に何十回も呼ばれます。ありがとうと言われるから、続いています。'], ['町の病院', '救急の医師', '救急は断らないと決めています。決めるのは簡単で、続けるのが大変です。'], ['消防団の詰所', '消防団の団長', '火事より、帰ってこないお年寄りを探す日のほうが増えました。'], ['荷物の配送センター', '配達員', '翌日に着くのが当たり前。着かせているのは、人なんですけどね。'], ['地元のスーパー', '店長', '卵の値札を替えるたび、お客さんの手が止まるんです。見ていてつらい。'], ['農産物の直売所', '直売所の人', '曲がったきゅうりが、朝のうちに売り切れます。味は同じですから。'], ['工業高校の実習室', '三年生', '地元に残りたいって言ったら、先生に驚かれました。機械、好きなんで。'], ['子ども食堂', '世話役の人', 'はじめは、子どものため。いまは、作る私たちのほうが元気をもらってます。'], ['道路の工事現場', '現場の監督', '五十年前の橋が、この町だけで四十あります。直せるのは、年に二つです。'], ['町の図書館', '司書', '夏は涼みに来る人が多いんです。でも、三人に一人は本を借りて帰ります。'], ['信用金庫の窓口', '支店長', '利子が上がって、返し方の相談が増えました。借りるのは一日、返すのは二十年ですから。'], ['二十歳の集いの会場', '実行委員の学生', '国の借金を返すのは、私たちの番ですよねって、式の帰りに友だちと話しました。'], ['基地のある町の食堂', '食堂の女将', '隊員さんが、大盛りを食べてくれる町です。飛行機の音で、話が止まる町でもあります。']];
+  // 党への陳情の題。T と数字は TOWN の番号。言い方は本人の願いで、党がどうするかは遊ぶ人が決める
+  const ASK = { 秋田: '田植えの機械を、集落で買いたい', 青森: '収穫の人手が足りない', 愛知: '電池の部品づくりに乗りかえたい', 愛媛: '畑の荷物を運ぶレールを直したい', 北海道: 'えさ代が高く、牛を飼い続けられない', 石川: '仮の工房を、もう少し使わせてほしい', 広島: '海の水温を、こまめに測ってほしい', 熊本: '工場の前の渋滞をどうにかしてほしい', 神奈川: '古い岸壁を直してほしい', 新潟: '見習いを雇いたいが、余裕がない', 奈良: '山に入る道を直してほしい', 長崎: '診療所の医師を増やしてほしい', 沖縄: '働く人の住める部屋がない', 大阪: '新しい測定器を入れたい', 島根: '島の高校の寮が足りない', 埼玉: '保育士が集まらない', 栃木: '暖房の油代が高すぎる', 富山: '薬を作る釜を新しくしたい', 山梨: '空き家を、住めるように直したい', 東京: '下町の銭湯を続けたい', 茨城: '国産の大豆を増やしてほしい', 宮城: '別の魚に合わせて、機械を替えたい',
+    T0: '先生を一人ふやしてほしい', T1: '店の二階を、人に貸せるようにしたい', T2: '夜勤を二人にしてほしい', T3: '夜の救急に、看護師が足りない', T4: '古いポンプ車を替えてほしい', T5: '大きな車の休める場所がほしい', T8: '実習の機械が古すぎる', T9: '子ども食堂を毎週開きたい', T10: '古い橋の修理が追いつかない', T11: '図書館を夜も開けたい', T12: '国の借金を、どう返すのか聞きたい', T13: '国の借金を、これ以上ふやさないでほしい', T14: '飛行機の音と町の商売、両方の話を聞いてほしい' };
   // どう過ごすか。成果の向きが違うだけで、どれも同じくらい得をする
   const WAY = { hear: { name: 'じっくり話を聞く', gain: '政策への信頼' }, join: { name: '仕事を手伝う', gain: '党の知名度' }, crowd: { name: '集まった人と話す', gain: '手伝う人' } };
-  const box = s => s.trend = s.trend || { seed: (Math.imul((s.salt ?? 1) | 0, 40503) ^ 0x51ed) | 0, list: [], wait: 0, used: [], book: {}, meet: null, next: 1 };
+  const box = s => s.trend = s.trend || { seed: (Math.imul((s.salt ?? 1) | 0, 40503) ^ 0x51ed) | 0, list: [], wait: 0, used: [], book: {}, meet: null, next: 1 }, asks = s => { const b = box(s); return b.asks = b.asks || []; };
   const rnd = b => { b.seed = (b.seed + 0x6d2b79f5) | 0; let t = Math.imul(b.seed ^ (b.seed >>> 15), 1 | b.seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, pick = (b, l) => l[Math.floor(rnd(b) * l.length)];
   const fill = (t, x) => t.replaceAll('{a}', P[x.a].name).replaceAll('{t}', KIND[x.k].names?.[x.n] || '');
   const view = x => { const K = KIND[x.k]; return { ...x, ic: K.ic, tag: K.tag, bad: !!K.bad, title: fill(K.t, x).replace('東京の県立', '東京の公立').replace('大阪の県立', '大阪の公立').replace('京都の県立', '京都の公立').replace('北海道の県立', '北海道の公立'), text: fill(K.s, x), say: K.w, pref: P[x.a].name }; };
-  const list = s => (s.trend?.list || []).map(view), live = (s, a) => s.trend?.list.find(x => x.a === a && x.till > s.m) || null;
+  const list = s => (s.trend?.list || []).map(view), asked = (s, a) => s.trend?.asks?.find(x => x.a === a && x.till > s.m) || null, askKey = x => (x.k === 'home' ? P[x.a].name : 'T' + x.n), petitions = s => (s.trend?.asks || []).map(x => { const q = x.k === 'home' ? HOME[P[x.a].name] : TOWN[x.n]; return { ...x, title: ASK[askKey(x)], pref: P[x.a].name, place: q[0], role: q[1] }; }), live = (s, a) => s.trend?.list.find(x => x.a === a && x.till > s.m) || null;
   // 明るい話題と困りごとを、かわるがわる。最近出た種類は出さない
   function add(s) {
-    const b = box(s), mon = s.m % 12, last = KIND[b.used.at(-1)], ok = k => !b.used.slice(-9).includes(k) && (!KIND[k].on || KIND[k].on.includes(mon)), all = Object.keys(KIND).filter(ok), turn = all.filter(k => !!KIND[k].bad !== !!last?.bad), now = (turn.length ? turn : all).filter(k => KIND[k].on), L = now.length && rnd(b) < 0.45 ? now : turn.length ? turn : all, k = last ? pick(b, L) : pick(b, all.filter(q => !KIND[q].bad)), busy = b.list.map(x => x.a);
-    const place = (KIND[k].in || P.map(p => p.id)).filter(a => !busy.includes(a)), n = KIND[k].names ? Math.floor(rnd(b) * KIND[k].names.length) : 0, x = { id: b.next++, k, n, a: pick(b, place), m: s.m, till: s.m + LAST }; b.list.push(x); b.used.push(k); if (b.used.length > 12) b.used.shift(); b.wait = [1, 2, 2, 3][Math.floor(rnd(b) * 4)]; return x;
+    const b = box(s), mon = s.m % 12, last = KIND[b.used.at(-1)], ok = k => !b.used.slice(-9).includes(k) && (!KIND[k].on || KIND[k].on.includes(mon)), all = Object.keys(KIND).filter(ok), turn = all.filter(k => !!KIND[k].bad !== !!last?.bad), now = (turn.length ? turn : all).filter(k => KIND[k].on), L = now.length && rnd(b) < 0.45 ? now : turn.length ? turn : all, k = last ? pick(b, L) : pick(b, all.filter(q => !KIND[q].bad)), busy = [...b.list, ...asks(s)].map(x => x.a);
+    const place = (KIND[k].in || P.map(p => p.id)).filter(a => !busy.includes(a)), n = KIND[k].names ? Math.floor(rnd(b) * KIND[k].names.length) : 0, x = { id: b.next++, k, n, a: pick(b, place), m: s.m, till: s.m + LAST }; b.list.push(x); b.used.push(k); if (b.used.length > 12) b.used.shift(); b.wait = [1, 1, 1, 2][Math.floor(rnd(b) * 4)]; return x;
   }
-  function tick(s) { const b = box(s); b.list = b.list.filter(x => x.till > s.m); if (b.meet) greet(s, 'hear'); if (s.over || --b.wait > 0 || b.list.length > 1) return []; return [{ type: 'trend:new', x: view(add(s)) }]; }
-  const start = s => { if (!s.trend) add(s); };
+  // 陳情が1つ届く。同じ人からは続けて来ない。国の借金を心配する声は、ほかの願いより届きやすくして、かたよりを減らす
+  function plead(s) {
+    const b = box(s), L = asks(s), used = b.askUsed = b.askUsed || [], busy = [...b.list, ...L].map(x => x.a), c = Object.keys(ASK).filter(k => !used.includes(k)).flatMap(k => (/^T1[23]$/.test(k) ? [k, k, k] : [k])).filter(k => k[0] === 'T' || (!b.book[at(k)[0]] && !busy.includes(at(k)[0]))); if (!c.length) return null;
+    const k = pick(b, c), town = k[0] === 'T', x = { id: b.next++, k: town ? 'town' : 'home', n: town ? +k.slice(1) : 0, a: town ? pick(b, P.map(p => p.id).filter(a => !busy.includes(a))) : at(k)[0], m: s.m, till: s.m + WAIT, who: Math.floor(rnd(b) * 1e6) }; L.push(x); used.push(k); if (used.length > 14) used.shift(); b.askAt = s.m + 1 + Math.floor(rnd(b) * 3); return x;
+  }
+  function tick(s) { const b = box(s); b.list = b.list.filter(x => x.till > s.m); if (b.meet) greet(s, 'hear'); b.asks = asks(s).filter(x => x.till > s.m); if (s.over) return []; if (b.asks.length < 4 && s.m >= (b.askAt ?? 0)) plead(s); if (--b.wait > 0 || b.list.length > 4) return []; return [{ type: 'trend:new', x: view(add(s)) }]; }
+  const start = s => { if (!s.trend) { add(s); add(s); add(s); } if (!s.trend.askUsed) { plead(s); plead(s); } };
   // 視察に行った。だれに会うかを決める。任せた時は、その場で話を聞いて帰る
-  function visit(s, a, auto) { const b = box(s), x = live(s, a), again = b.book[a], old = !x && again && (b.mail || []).some(q => q.id === again.id && q.m <= s.m && !q.seen); if (old) { for (const q of b.mail) if (q.id === again.id) q.seen = 1; b.meet = { a, m: s.m, k: again.k, n: again.n, id: again.id, back: 1 }; /* 手紙をくれた人に、もう一度会う */ } else b.meet = { a, m: s.m, k: x ? x.k : again ? 'town' : 'home', n: x ? 0 : Math.floor(rnd(b) * TOWN.length), id: Math.floor(rnd(b) * 1e6) }; if (auto) greet(s, 'hear'); }
-  const spotOf = q => (q.k === 'home' ? HOME[P[q.a].name] : q.k === 'town' ? TOWN[q.n] : KIND[q.k].spot), meeting = (s, q = s.trend?.meet) => { if (!q) return null; const [place, role, say] = spotOf(q), K = KIND[q.k]; return { ...q, pref: P[q.a].name, place, role, say: q.back ? 'あの手紙、読んでくれたんですか。本当に来るとは思いませんでした。続きは、歩きながら話しましょう。' : say, bad: !!K?.bad, ic: K?.ic || (q.k === 'town' ? 'house' : 'work'), first: !s.trend.book[q.a] }; };
+  function visit(s, a, auto) { const b = box(s), p = asked(s, a), x = live(s, a), again = b.book[a], old = !x && !p && again && (b.mail || []).some(q => q.id === again.id && q.m <= s.m && !q.seen); if (p) { b.asks = b.asks.filter(q => q !== p); b.meet = { a, m: s.m, k: p.k, n: p.n, id: p.who, ask: 1 }; } else if (old) { for (const q of b.mail) if (q.id === again.id) q.seen = 1; b.meet = { a, m: s.m, k: again.k, n: again.n, id: again.id, back: 1 }; /* 手紙をくれた人に、もう一度会う */ } else b.meet = { a, m: s.m, k: x ? x.k : again ? 'town' : 'home', n: x ? 0 : Math.floor(rnd(b) * TOWN.length), id: Math.floor(rnd(b) * 1e6) }; if (auto) greet(s, 'hear'); }
+  const spotOf = q => (q.k === 'home' ? HOME[P[q.a].name] : q.k === 'town' ? TOWN[q.n] : KIND[q.k].spot), meeting = (s, q = s.trend?.meet) => { if (!q) return null; const [place, role, say] = spotOf(q), K = KIND[q.k]; return { ...q, pref: P[q.a].name, place, role, say: q.back ? 'あの手紙、読んでくれたんですか。本当に来るとは思いませんでした。続きは、歩きながら話しましょう。' : say, bad: !!K?.bad, ic: K?.ic || (q.k === 'town' ? 'house' : 'work'), title: q.ask ? ASK[askKey(q)] : null, first: !s.trend.book[q.a] }; };
   const gain = (s, k) => (k === 'hear' ? { trust: 0.007 * (1 - s.trust) } : k === 'join' && s.gov ? { rate: 0.8 } : k === 'join' ? { aware: 0.0045 * Math.pow(1 - s.aware, 2) } : { help: 6 + Math.round((s.drive?.help || 0) * 0.06) });
   function greet(s, k) { const b = box(s), q = b.meet; if (!q) return 'いまは、だれとも会っていません'; if (!WAY[k]) return '過ごし方を選ぶ'; const g = gain(s, k), first = !b.book[q.a]; if (g.trust) s.trust = clamp(s.trust + g.trust, 0, 1); if (g.aware) s.aware = clamp(s.aware + g.aware, 0, 1); if (g.rate) s.gov.approve = clamp(s.gov.approve + g.rate, 0, 100); if (g.help && s.drive) s.drive.help = Math.min(5000, s.drive.help + g.help); b.book[q.a] = { m: q.m, k: q.k, n: q.n, id: q.id }; b.meet = null; return { way: k, ...g, first, a: q.a }; }
   const count = s => Object.keys(s.trend?.book || {}).length;
-  return { KIND, HOME, TOWN, WAY, box, view, list, live, add, tick, start, visit, meeting, gain, greet, count };
+  return { KIND, HOME, TOWN, ASK, asked, petitions, plead, WAY, box, view, list, live, add, tick, start, visit, meeting, gain, greet, count };
 })();
 if (typeof module !== 'undefined') module.exports = TREND;

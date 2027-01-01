@@ -191,10 +191,10 @@ const WORLDUI = (() => {
     };
     G.on('event', e => {
       if (e.type !== 'world') return;
-      if (e.news) return H.wire(`世界：${e.title}。政府は「${e.name}」と決めました`, '', () => open(e.land));
+      if (e.news) return; /* 野党の時は、新聞で読める */
       if (e.result) return H.wire(`「${e.title}」：${e.ok ? (e.calm ? '落ち着いた判断と評価' : 'うまくいった') : 'うまくいかなかった'}（見込み${Math.round(e.p * 100)}%、支持 ${e.d >= 0 ? '+' : '−'}${Math.abs(e.d)}）`, e.ok ? 'good' : 'bad');
-      if (e.on) later(() => ABROAD.view(G.s).event && openEvent());
-      else if (e.auto) H.wire(`世界の出来事「${e.title}」は期限が来て「${e.name}」になりました`, '');
+      if (e.on) H.note(`世界：${e.name}。3か月のうちに、政府の考えを決められます`, '', () => ABROAD.view(G.s).event && openEvent());
+      else if (e.auto) H.note(`世界：「${e.title}」に、政府は「${e.name}」と決めました`);
     });
     W.frame.push(placeBtn);
     // 左上のボタンや上の帯が変わったら、次のコマを待たずにその場で置き直す（重い時に1コマ重なって見えるのを防ぐ）
