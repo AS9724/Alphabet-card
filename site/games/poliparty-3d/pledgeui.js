@@ -1,4 +1,4 @@
-// 始める画面の公約づくり。争点を1つずつ開き、2つの立場から決める。3つそろうと次へ進む。計算は core.js、ここは画面だけ
+// 公約づくり。野党は、はじめての総選挙の前。与党は、政権が始まった翌月。争点を1つずつ開き、2つの立場から決める。3つそろうと次へ進む。計算は core.js、ここは画面だけ
 // どの争点にも、どちらの立場にも、印やすすめを付けない。良い点と心配な点は、両方の立場に同じ量だけ書く
 const PLEDGEUI = (() => {
   const R = typeof CORE !== 'undefined' ? CORE : require('./core.js'), N = 3, plank = id => R.PLANKS.find(p => p.id === id), ISSUE = [...new Set(R.PLANKS.map(p => p.issue))], esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -21,19 +21,20 @@ const PLEDGEUI = (() => {
   };
   const cho = v => (Math.abs(v) < 0.05 ? '' : `年に約${Math.round(Math.abs(v) * 10) / 10}兆円`), net = ids => ids.reduce((t, id) => t + plank(id).cost, 0);
   const costOf = v => (!cho(v) ? '国の費用は、ほとんど変わらない' : v > 0 ? `${cho(v)}の財源が必要` : `国の費用が${cho(v)}減る`);
-  const begin = t => Object.assign(t, { planks: [], look: null, hit: null });
-  const head = t => (t.look ? [plank(t.look + '+').topic, 'どちらの立場をとりますか'] : ['有権者に、何を約束しますか', `争点を${N}つ選び、党の立場を決める`]);
+  const FLAG = { tax: 'tax+', edu: 'edu+', def: 'def+', peace: 'def-', care: 'old-', grow: 'bond+' }; // 始める時に選んだ「一番に訴える政策」を、1つ目の約束にする。外すこともできる
+  const begin = (t, flag) => Object.assign(t, { planks: FLAG[flag] ? [FLAG[flag]] : [], look: null, hit: null });
+  const head = (t, gov) => (t.look ? [plank(t.look + '+').topic, 'どちらの立場をとりますか'] : [gov ? '国民に、何を約束しますか' : '有権者に、何を約束しますか', `争点を${N}つ選び、党の立場を決める`]);
   function html(t) {
     const P = t.planks, ic = PARTYUI.ICON;
     if (t.look) {
       const mine = P.find(id => plank(id).issue === t.look), id = t.hit, p = id && plank(id), full = P.length >= N && !mine;
-      return `<div class="choose pl-side"><div class="pl-two">${['+', '-'].map(z => t.look + z).map(x => `<button data-t="plhit" data-v="${x}" class="${x === id ? 'on' : ''}" aria-pressed="${x === id}">${esc(plank(x).name)}</button>`).join('')}</div>
+      return `<div class="pl-side"><div class="pl-two">${['+', '-'].map(z => t.look + z).map(x => `<button data-act="plhit" data-v="${x}" class="${x === id ? 'on' : ''}" aria-pressed="${x === id}">${esc(plank(x).name)}</button>`).join('')}</div>
 <div class="pl-say">${p ? `<p><i>良い点</i>${SAY[id][0]}</p><p><i>心配な点</i>${SAY[id][1]}</p><p><i>お金</i>${costOf(p.cost)}</p>` : ''}</div>
-<div class="keys"><button class="key" data-t="${mine ? 'pldrop' : 'plback'}"><b>${mine ? '約束から外す' : 'ほかの争点'}</b></button><button class="key main" data-t="pladd" ${!p || full ? 'disabled' : ''}><b>${full ? `約束は${N}つまで` : mine ? 'これでよい' : '約束する'}</b></button></div></div>`;
+<div class="keys"><button class="key" data-act="${mine ? 'pldrop' : 'plback'}"><b>${mine ? '約束から外す' : 'ほかの争点'}</b></button><button class="key main" data-act="pladd" ${!p || full ? 'disabled' : ''}><b>${full ? `約束は${N}つまで` : mine ? 'これでよい' : '約束する'}</b></button></div></div>`;
     }
-    const left = N - P.length; return `<div class="choose pl-all"><div class="pl-grid" role="group" aria-label="争点">${ISSUE.map(k => { const id = P.find(x => plank(x).issue === k); return `<button data-t="pllook" data-v="${k}" class="${id ? 'on' : ''}"><i>${ic[k]}</i><span>${plank(k + '+').topic}</span></button>`; }).join('')}</div>
+    const left = N - P.length; return `<div class="pl-all"><div class="pl-grid" role="group" aria-label="争点">${ISSUE.map(k => { const id = P.find(x => plank(x).issue === k); return `<button data-act="pllook" data-v="${k}" class="${id ? 'on' : ''}"><i>${ic[k]}</i><span>${plank(k + '+').topic}</span></button>`; }).join('')}</div>
 <ol class="pl-own">${Array.from({ length: N }, (_, i) => (P[i] ? `<li>${esc(plank(P[i]).name)}</li>` : '<li class="no">まだ決めていない</li>')).join('')}</ol>
-<button class="key main huge" data-t="plok" ${left ? 'disabled' : ''}><b>${left ? `あと${left}つ` : 'この公約で進む'}</b>${left ? '' : `<small>${net(P) > 0.05 ? `合わせて${costOf(net(P))}` : net(P) < -0.05 ? `合わせて${costOf(net(P))}` : '合わせると、国の費用はほとんど変わらない'}</small>`}</button></div>`;
+<button class="key main huge" data-act="plok" ${left ? 'disabled' : ''}><b>${left ? `あと${left}つ` : 'この公約で進む'}</b>${left ? '' : `<small>${net(P) > 0.05 ? `合わせて${costOf(net(P))}` : net(P) < -0.05 ? `合わせて${costOf(net(P))}` : '合わせると、国の費用はほとんど変わらない'}</small>`}</button></div>`;
   }
   // 押された時。next=次の画面へ
   function on(t, act, v) {

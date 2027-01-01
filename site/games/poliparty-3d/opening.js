@@ -19,6 +19,7 @@ const OPENING = (() => {
     { id: 'deal', open: ['diet:deal', 'diet:fall'], at: ['diet', 'deal'], t: 'ほかの党と、候補者を譲り合えます', cta: '相手を見る', ask: '同じ区で票を分け合わないよう、候補者を譲り合いますか', look: 1, no: s => s.gov },
   ];
   const RULE = [
+    { id: 'vow', open: ['vow'], go: 'vow', t: '政権の約束を、国民に示しましょう', cta: '公約を決める', val: s => (s.planks ? 1 : 0), must: 1, no: s => !!s.planks },
     { id: 'law', open: ['diet', 'law'], go: 'diet', t: 'どの法律を変えますか', cta: '法案を選ぶ', ask: '何を変えますか。喜ぶ人と、困る人がいます', val: s => Object.keys(s.nation?.laws || {}).length + ':' + JSON.stringify(s.gov?.tried || {}) },
     { id: 'ind', open: ['ind'], go: 'ind', t: 'どこの産業を伸ばしますか', cta: '県を選ぶ', val: s => (s.industry || []).filter(Boolean).length },
     { id: 'visit', open: ['visit'], go: 'visit', t: 'どの国の首脳と会いますか', cta: '相手を選ぶ', val: s => s.gov?.visitAt ?? 0 },
@@ -37,7 +38,7 @@ const OPENING = (() => {
   const cur = s => { const x = on(s) && LES[s.open.cur]; return x && (mine(x) || s.gov) ? x : null; };
   function teach(s, x) { const o = box(s); o.cur = x.id; o.got.push(x.id); o.t = s.m; o.was = x.val ? x.val(s) : 0; delete o.met[x.id]; }
   // やってみたか。見るだけの物は開いた時、そうでない物は値が変わった時。開いて2か月、開かなくても6か月たてば先へ進む
-  const tried = (s, x) => { const o = box(s); return (x.look && o.met[x.id]) || (x.val && x.val(s) !== o.was) || s.m - o.t >= (o.met[x.id] ? WAIT : WAIT * 3); };
+  const tried = (s, x) => { const o = box(s); if (x.must) return x.val(s) !== o.was; return (x.look && o.met[x.id]) || (x.val && x.val(s) !== o.was) || s.m - o.t >= (o.met[x.id] ? WAIT : WAIT * 3); };
   const ask = (s, hall, tab) => { const x = cur(s); return x?.ask && !tried(s, x) && (x.at ? x.at[0] === hall : x.go === hall) ? x.ask : ''; };
   // 与党から始めた時と、政権をとった時。国の仕事を1つずつ教える
   function rule(s) { if (!s?.gov?.first || s.ruled || s.m - s.gov.since > 1) return; s.ruled = 1; if (on(s)) { box(s); return; } s.open = { met: {}, got: [], t: s.m, all: s.m > 0 }; }
@@ -56,14 +57,14 @@ const OPENING = (() => {
   const met = (s, key) => { if (!on(s)) return; s.open.met[key] = 1; const x = cur(s); if (x && (x.at?.[0] === key || x.go === key)) s.open.met[x.id] = 1; };
   // 最初の支部を置いた。支部長になった人が、はじめての総選挙に立つ
   const rooted = (s, a) => { s.open.met.branch = 1; s.open.at = a; };
-  const hold = s => { return first(s) && step(s, true) === 'branch' ? 'まず、支部を置きましょう' : null; };
+  const hold = s => (first(s) && step(s, true) === 'branch' ? 'まず、支部を置きましょう' : cur(s)?.must && !tried(s, cur(s)) ? 'まず、公約を決めましょう' : null);
   // 月を進める前と後。教えている間は、補欠選挙と国の危機をかさねない
   const before = s => { if (!on(s)) return; s.spot = null; if (!s.gov) s.side = null; };
   const tidy = (s, ev) => { if (!on(s)) return ev; before(s); if (s.gov?.crisis && ev.some(e => e.type === 'gov:crisis')) { s.gov.crisis = null; ev = ev.filter(e => e.type !== 'gov:crisis'); } return ev.filter(e => e.type !== 'spot' && (s.gov || e.type !== 'gov:side')); };
   // 月が進んだ後。次の1つを教える時は true（時間を止める）。予算など、答えを待つことがある月は、次へまわす
   function after(s) {
     if (!on(s)) return false; const o = box(s), x = cur(s); if (first(s) && s.m < 3) return false; if (x) { if (!tried(s, x)) return false; o.cur = null; o.t = s.m; }
-    if (s.turn || s.called || s.gov?.revolt || (s.gov && (s.gov.due !== null || s.gov.big?.length))) return false; const n = left(s)[0]; if (!n) { if (s.m - o.t < GAP) return false; end(s); return true; }
+    const n = left(s)[0]; if (s.turn || s.called || (!n?.must && (s.gov?.revolt || (s.gov && (s.gov.due !== null || s.gov.big?.length))))) return false; /* 公約だけは、4月の予算を待たずに聞く */ if (!n) { if (s.m - o.t < GAP) return false; end(s); return true; }
     if (n.id !== 'drive' && s.m - o.t < GAP) return false; teach(s, n); return true;
   }
   const voted = s => { if (on(s)) s.open.off = R.offices(s); };
