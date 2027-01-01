@@ -263,7 +263,7 @@ const CORE = (() => {
     if (s.rift < 28) s.riftSaid = 0; if (s.rift >= 40 && !s.riftSaid && canSplit(s)) { s.riftSaid = 1; return { type: 'rift', v: s.rift, by: riftParts(s).sort((x, y) => y[1] - x[1])[0][0] }; } return null;
   }
   function recallTurn(s) { const n = recallOf(s), was = s.recall; s.recall = n > s.debt * 0.05; return s.recall && !was ? { type: 'recall', n: Math.round(n) } : null; }
-  const sootheCost = s => 150 + offices(s) * 10, sootheWhy = s => ((s.rift || 0) < 15 ? 'いまは大きな不満がない' : s.m - (s.last.soothe ?? -99) < 6 ? `次は${6 - s.m + s.last.soothe}か月後` : s.cash < sootheCost(s) ? lack : null);
+  const sootheCost = s => 150 + offices(s) * 10, sootheWhy = s => ((s.rift || 0) < 15 && !(s.flux?.out || []).some(m => s.m - m < 6) ? 'いまは大きな不満がない' : s.m - (s.last.soothe ?? -99) < 6 ? `次は${6 - s.m + s.last.soothe}か月後` : s.cash < sootheCost(s) ? lack : null);
   function soothe(s) { const w = sootheWhy(s); if (w) return w; spend(s, sootheCost(s)); s.last = { ...s.last, soothe: s.m }; s.rift = Math.max(0, s.rift - 11); s.unity = clamp(s.unity + 4, 0, 100); s.backing = clamp(s.backing + 1, 0, 100); return null; } // 地方を回り、不満を聞く
   // 分かれた党と、もう一度合流する
   function rejoinView(s, i) { const x = s.splits?.[i]; if (!x) return null; const keep = (x.calm ? 0.75 : 0.5) * (s.lastVote > x.m ? 0.7 : 1), n = Math.round(x.n * keep), off = Math.round(sum(x.left.map(q => q[1])) * keep), wait = (x.calm ? 18 : 30) - s.m + x.m, cost = n * 500 + off * 60 + 200; return { n, off, cost, calm: x.calm, m: x.m, why: wait > 0 ? `話ができるのは${wait}か月後` : s.trust < x.trust + 0.05 ? '政策への信頼を、別れた時より上げる' : s.unity < 58 ? '党内がまとまるのを待つ' : !s.gov && s.seats + n >= C.MAJ ? '過半数は総選挙で得る' : s.cash < cost ? lack : null }; }

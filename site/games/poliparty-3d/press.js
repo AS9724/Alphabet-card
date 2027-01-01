@@ -1,6 +1,6 @@
 // 新聞。世論の数字と、記事の見出しをためる。党が国会で示した態度や、公約への反響もここに載る。画面は trendui.js
 const PRESS = (() => {
-  const R = typeof CORE !== 'undefined' ? CORE : require('./core.js'), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PL = Object.fromEntries(R.PLANKS.map(p => [p.id, p])), KEEP = 8;
+  const R = typeof CORE !== 'undefined' ? CORE : require('./core.js'), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PL = Object.fromEntries(R.PLANKS.map(p => [p.id, p])), KEEP = 14;
   const box = s => s.press = s.press || { hist: [], list: [], next: s.m + 4, n: 0 };
   // いま投票するならどの党か。[自分, 他党1, 2, 3]（0〜1）
   function poll(s) { const c = R.count(s), v = [0, 1, 2, 3].map(k => c.prefVotes.reduce((t, x) => t + (x[k] || 0), 0)), all = v.reduce((a, b) => a + b, 0) || 1; return v.map(x => x / all); }
