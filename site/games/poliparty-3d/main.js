@@ -34,7 +34,7 @@ const G = (() => {
     const next = () => { if (k >= list.length) return G.emit('night:end', { ...r, total: G.s.seats, gov: g }); const [ev, b, area] = list[k++]; total += b.seats; G.emit(ev, { area, name: b.name, seats: b.seats, winner: b.winner, riv: b.riv, total, folk: r.folk[ev === 'night:area' ? 'area' : 'block'][area] || null, left: list.length - k }); wait(ev === 'night:area' ? 280 : 550); }; let id = 0; const wait = ms => { clearTimeout(id); id = setTimeout(next, Math.max(12, ms * G.nightRate())); }; turnOver = () => { if (G.night && k < list.length) wait(280); }; wait(900); return null;
   };
   G.nightDone = () => { G.night = false; G.changed(); };
-  G.start = o => { G.s = R.newGame(o); if (o?.start === 'ruling') { GOV.startRuling(G.s); const s = G.s; s.planks = null; s.kept = {}; s.vowAt = {}; s.mark = null; s.owe = 0; for (const p of s.pacts) p.law = p.not = null; /* これまで支えてきた団体。法律の約束はしていない */ } /* 政権公約は、プレイヤーが自分で選ぶ */ else { FOLK.sync(G.s); OPENING.begin(G.s); } G.night = false; G.pace(0); G.emit('new'); G.changed(); };
+  G.start = o => { G.s = R.newGame(o); if (o?.start === 'ruling') { GOV.startRuling(G.s); const s = G.s; s.planks = null; s.kept = {}; s.vowAt = {}; s.mark = null; s.owe = 0; for (const p of s.pacts) p.law = p.not = null; /* これまで支えてきた団体。法律の約束はしていない */ } else { FOLK.sync(G.s); OPENING.begin(G.s); } if (o?.planks) R.setManifesto(G.s, o.planks); /* 公約は、始める画面でプレイヤーが自分で選んだ物 */ G.night = false; G.pace(0); G.emit('new'); G.changed(); };
   // 前の保存に残っている、候補者を1人ずつ選ぶ仕組みの記録を外す。選んだ人は、ふつうの党員として残る
   function tidyOld(s) { delete s.star; const d = s.drive; if (!d) return; if (d.plan?.type === 'back') d.plan = null; for (const k of ['wish', 'circle']) if (d.found) delete d.found[k]; if (d.use) delete d.use.back; }
   G.boot = () => {

@@ -10,7 +10,7 @@ const OPENING = (() => {
     { id: 'pref', open: ['pref', 'pref:off'], at: ['pref'], t: '支部を、もう1か所増やせます', cta: '県を選ぶ', ask: 'どの県で仲間を増やしますか。費用も、増える票も、県によってちがいます', val: offs },
     { id: 'give', open: ['studio', 'studio:give'], at: ['studio', 'give'], t: '資金を増やす方法があります', cta: '集め方を見る', ask: '寄付を呼びかけると、資金が増えます。続けると、集まりにくくなります', val: s => s.last.appeal?.m ?? 0 },
     { id: 'power', open: ['hq', 'hq:power'], at: ['hq', 'power'], t: '党の力を、何に使いますか', cta: '配分を決める', ask: '力には限りがあります。何を伸ばしますか', val: s => JSON.stringify(s.eff) },
-    { id: 'plank', open: ['institute', 'institute:plan'], at: ['institute', 'plan'], t: '有権者に、何を約束しますか', cta: '公約をつくる', ask: '次の総選挙で、何を約束しますか', val: s => (s.planks ? 1 : 0) },
+    { id: 'plank', open: ['institute', 'institute:plan'], at: ['institute', 'plan'], t: '公約を、見直すこともできます', cta: '公約を見る', ask: '世の中の関心は、年ごとに変わります。このままでもかまいません', look: 1, val: s => (s.planks || []).join() },
     { id: 'guild', open: ['guild'], at: ['guild'], t: '党に望みを持つ団体があります', cta: '話を聞く', ask: 'どの団体の望みを、党の約束にしますか。結ばなくてもかまいません', val: s => s.pacts.length },
     { id: 'hire', open: ['institute:hire'], at: ['institute', 'hire'], t: '候補者になる人を増やせます', cta: '人を募る', ask: '人がいないと、支部も候補者も増やせません。何人募りますか', look: 1 },
     { id: 'bank', open: ['bank'], at: ['bank'], t: 'お金を借りる手もあります', cta: '借りられる額を見る', ask: '借りると早く大きくできますが、返済が続きます。借りなくてもかまいません', look: 1 },
@@ -58,8 +58,8 @@ const OPENING = (() => {
   const rooted = (s, a) => { s.open.met.branch = 1; s.open.at = a; };
   const hold = s => { return first(s) && step(s, true) === 'branch' ? 'まず、支部を置きましょう' : null; };
   // 月を進める前と後。教えている間は、補欠選挙と国の危機をかさねない
-  const before = s => { if (on(s)) s.spot = null; };
-  const tidy = (s, ev) => { if (!on(s)) return ev; before(s); if (s.gov?.crisis && ev.some(e => e.type === 'gov:crisis')) { s.gov.crisis = null; ev = ev.filter(e => e.type !== 'gov:crisis'); } return ev.filter(e => e.type !== 'spot'); };
+  const before = s => { if (!on(s)) return; s.spot = null; if (!s.gov) s.side = null; };
+  const tidy = (s, ev) => { if (!on(s)) return ev; before(s); if (s.gov?.crisis && ev.some(e => e.type === 'gov:crisis')) { s.gov.crisis = null; ev = ev.filter(e => e.type !== 'gov:crisis'); } return ev.filter(e => e.type !== 'spot' && (s.gov || e.type !== 'gov:side')); };
   // 月が進んだ後。次の1つを教える時は true（時間を止める）。予算など、答えを待つことがある月は、次へまわす
   function after(s) {
     if (!on(s)) return false; const o = box(s), x = cur(s); if (first(s) && s.m < 3) return false; if (x) { if (!tried(s, x)) return false; o.cur = null; o.t = s.m; }
