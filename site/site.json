@@ -5,7 +5,7 @@
   "retired": ["daruma", "poliparty", "chain"],
   "moved": { "dopa": "toitsu" },
   "games": [
-    { "id": "toitsu", "title": "日本統一", "time": "数分", "kind": "連鎖パズル", "text": "好きなおにぎりの具を選んで、その色で47都道府県を塗り広げる。" },
+    { "id": "toitsu", "title": "日本統一", "time": "数分", "kind": "連鎖パズル", "text": "好きなおにぎりの具を選んで、その色で47都道府県を塗り広げる。全20レベル。" },
     { "id": "alphabet", "title": "Alphabet Card Game", "time": "1戦ずつ", "kind": "カードバトル", "text": "A〜Zの26枚で戦う1人用カードゲーム。どの文字も兵士になる。" },
     { "id": "poliparty-3d", "title": "POLIPARTY!", "time": "じっくり", "kind": "政党と政権の経営", "text": "党をつくり、選挙に勝ち、国を動かす。3Dの日本地図で遊ぶ。" }
   ]

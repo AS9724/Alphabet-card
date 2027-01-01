@@ -26,3 +26,8 @@
 - 保存場所は Firebase（Realtime Database と匿名ログイン）。接続先は `client/src/lib/online/config.ts` の `project`。`projectReady` が `false` の間、対戦ボタンは出ない
 - だれが何を書けるかは `firebase/database.rules.json`。変えたら Firebase の画面の「ルール」にも貼る
 - 手元で試すとき: `npx firebase-tools@14 emulators:start --only auth,database --project demo-cards` を動かし、`VITE_FIREBASE_EMULATOR=1` を付けてビルドする
+
+## 日本統一のレベルと盤面
+
+- レベルの条件は `games/toitsu/index.html` の `LV`（手数、最初の自分の県、目標の個数、相手の数）
+- 盤面は `games/toitsu/boards.js`。どれも勝てる手順を確かめてある。`LV` や対戦のルールを変えたら、`tools/toitsu-boards.cjs` で作り直して `check` を通す
