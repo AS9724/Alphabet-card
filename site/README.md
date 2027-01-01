@@ -13,6 +13,10 @@
 2. `site.json` の `games` に1件足す
 3. `assets/poster/<id>.webp`（640×800）と `assets/og/<id>.jpg`（1200×630）を置く
 
+## ゲームを外す
+
+`site.json` の `games` から消して、`retired` に id を足す。ファイルは `games/` に残り、前のURLはトップへ移る。戻す時は逆にする。
+
 セーブデータは全ゲームで同じ場所に入るので、localStorage のキーはゲームごとに変える。
 
 `poliparty-3d` は別のリポジトリで作っている。直す時はそちらを直し、`node seito-3d/tools/site.js <ここの games/poliparty-3d>` で写す（ここでは直接直さない）。

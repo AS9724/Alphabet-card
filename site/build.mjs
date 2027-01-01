@@ -23,8 +23,15 @@ const meta = (title, text, path, image) => `
 <link rel="canonical" href="${base}/${path}">` : ""}`;
 
 rmSync("dist", { recursive: true, force: true });
-cpSync("games", "dist", { recursive: true });
-cpSync("assets", "dist/assets", { recursive: true });
+// 公開をやめたゲーム（site.json の retired）は games/ に残すだけで、公開しない
+const retired = new Set(site.retired);
+cpSync("games", "dist", { recursive: true, filter: f => !retired.has(f.split(/[\\/]/)[1]) });
+cpSync("assets", "dist/assets", { recursive: true, filter: f => !retired.has(f.split(/[\\/]/).pop().replace(/\.\w+$/, "")) });
+// 前のURLを開いた人は一覧へ
+for (const id of retired) {
+  mkdirSync(`dist/${id}`);
+  writeFileSync(`dist/${id}/index.html`, `<!DOCTYPE html><meta charset="utf-8"><title>${esc(site.name)}</title><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=../${page}"><a href="../${page}">${esc(site.name)} のトップへ</a>\n`);
+}
 // 本番で使わない開発用スクリプトと、4MB の元画像は公開しない
 cpSync("../dist/public", "dist/alphabet", { recursive: true, filter: f => !/__manus__|uni\.png|\.gitkeep/.test(f) });
 // Alphabet Card だけを公開していたころの URL
