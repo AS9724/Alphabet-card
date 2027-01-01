@@ -342,14 +342,14 @@ const TOWN = (() => {
   }
 
   // ==== 県の層。地図の座標でそのまま置く ====
-  // 名所。県番号順に [名前, 東経, 北緯, 縮尺, 札の高さ, 描き方, 海の上か]。本物の場所に置き、町と重なる時だけ同じ方角へずらす
+  // 名所。県番号順に [名前, 東経, 北緯, 縮尺, 札の高さ, 描き方, 海の上か, 海岸から要る間, 街並みの東の海へ入ってよい幅]。本物の場所に置く。県都の町と重なる県は、町のほうを world.js の NUDGE でずらす
   const temple = (k, w, c, roof = SLATE) => { k.sh(w, w * 0.6, 4); k.box(0, 0, 0, w + 1.4, 0.6, w * 0.7 + 1, '#b9b2a0'); k.box(0, 0.6, 0, w, 2.3, w * 0.62, c); for (let i = 0; i < 5; i++) k.box((i - 2) * w * 0.235, 0.6, w * 0.32, 0.26, 2.3, 0.26, mul(c, 0.72)); k.jroof(0, 3, 0, w + 2, w * 0.62 + 2, 2.4, roof); };
   const keep = (wall, roof, gold = '#c9b27a') => k => castle(k, wall, roof, gold), rows = (k, c, soil, n = 6) => { for (let i = 0; i < n; i++) k.box(0, 0, (i - (n - 1) / 2) * 1.2, 9, 0.6, 0.7, i % 2 ? c : mul(c, 1.1)); };
   const MARK = [
-    ['名古屋城', 136.900, 35.185, 0.1, 13, keep('#fbfaf4', '#4f9a86', '#d8b23e')],
+    ['名古屋城', 136.900, 35.185, 0.07, 13, keep('#fbfaf4', '#4f9a86', '#d8b23e')],
     ['竿燈', 140.10, 39.717, 0.1, 9, k => { for (const x of [-2.4, 0, 2.4]) { k.box(x, 0, 0, 0.16, 8, 0.16, '#8a7a55'); for (let j = 0; j < 4; j++) { const w = 1.6 - Math.abs(j - 1.4) * 0.35; k.box(x, 3 + j * 1.3, 0, w + 0.4, 0.1, 0.1, '#8a7a55'); for (const i of [-1, 0, 1]) k.box(x + i * w * 0.42, 2.2 + j * 1.3, 0, 0.5, 0.8, 0.5, '#efe0b4'); } } }],
     ['弘前城', 140.464, 40.607, 0.1, 9, k => { yagura(k, '#6f7f78'); for (const x of [-4.4, 4.6]) tree(k, x, 2, 'sakura', 1.2); }],
-    ['犬吠埼の灯台', 140.869, 35.708, 0.1, 9, k => { k.sh(1.6, 1.6, 7); k.cyl(0, 0, 0, 2.4, 0.8, '#a9a596', { seg: 9 }); k.cyl(0, 0.8, 0, 1.1, 6, '#fbfaf4', { r2: 0.75, seg: 12 }); k.cyl(0, 6.8, 0, 1.1, 0.3, '#d9d5c8', { seg: 12 }); k.cyl(0, 7.1, 0, 0.6, 0.9, '#efe3b8'); k.cyl(0, 8, 0, 0.75, 0.5, '#c9c5b8', { r2: 0.05 }); k.box(2.2, 0.4, 1, 2, 1.3, 1.6, '#f1eee4'); }],
+    ['犬吠埼の灯台', 140.869, 35.708, 0.1, 9, k => { k.sh(1.6, 1.6, 7); k.cyl(0, 0, 0, 2.4, 0.8, '#a9a596', { seg: 9 }); k.cyl(0, 0.8, 0, 1.1, 6, '#fbfaf4', { r2: 0.75, seg: 12 }); k.cyl(0, 6.8, 0, 1.1, 0.3, '#d9d5c8', { seg: 12 }); k.cyl(0, 7.1, 0, 0.6, 0.9, '#efe3b8'); k.cyl(0, 8, 0, 0.75, 0.5, '#c9c5b8', { r2: 0.05 }); k.box(2.2, 0.4, 1, 2, 1.3, 1.6, '#f1eee4'); }, 0, 0.03],
     ['松山城', 132.766, 33.846, 0.09, 13, keep('#e9e4d8', '#4f565a')],
     ['恐竜博物館', 136.507, 36.083, 0.1, 6, k => { k.sh(5, 4, 4); k.box(0, 0, 0.6, 8, 0.6, 5, '#d2cfc4'); k.ball(0, 0.4, 0, 3, '#c6cbca', { half: 1, seg: 12, sy: 1.35 }); k.box(3.4, 0.5, 0.8, 2.6, 1.4, 3, '#e6e2d6'); }],
     ['太宰府の天満宮', 130.535, 33.521, 0.1, 8, k => { temple(k, 6, '#a8604c', '#7a6a58'); k.in(0, 0, 4.6, 0, 0.6, () => torii(k, 1, '#a9a596')); tree(k, -4.6, 1.6, 'sakura', 0.9); }],
@@ -357,20 +357,20 @@ const TOWN = (() => {
     ['白川郷の合掌造り', 136.906, 36.258, 0.1, 7, k => { gassho(k, -2.2, 1.2, 1); gassho(k, 2.6, -1.4, 0.9); gassho(k, 2.4, 2.8, 0.7); tree(k, -3.6, -2.4, 'pine'); }],
     ['富岡の製糸場', 138.888, 36.255, 0.1, 8, k => { shed(k, 0, -1.4, '#a5614a', 8); shed(k, 1.4, 2.2, '#b07058', 5); k.cyl(-3.2, 0, 2.4, 0.5, 7, '#b9b2a4', { r2: 0.36 }); }],
     ['姫路城', 134.694, 34.839, 0.11, 13, keep('#fcfbf6', '#c4c8c8')],
-    ['時計台', 141.3536, 43.0626, 0.13, 9.4, k => SPOT[0][0](k)],
+    ['時計台', 141.3536, 43.0626, 0.08, 9.4, k => SPOT[0][0](k)],
     ['海の鳥居', 132.3198, 34.296, 0.1, 10, k => { torii(k, 1.7, '#c05a42'); for (const s of [-1, 1]) for (const z of [-1.4, 1.4]) k.box(s * 3.4, 0, z, 0.4, 3.6, 0.4, '#c05a42'); }, 1],
     ['鹿島の神宮', 140.631, 35.969, 0.1, 8, k => { temple(k, 5.4, '#a5533f', '#6b7a70'); for (const x of [-4.4, 4.4]) for (const z of [-2, 1.6]) tree(k, x, z, 'pine', 1.3); }],
-    ['兼六園', 136.6627, 36.5621, 0.1, 8, (k, r) => SPOT[5][3](k, r)],
+    ['兼六園', 136.6627, 36.5621, 0.065, 8, (k, r) => SPOT[5][3](k, r)],
     ['平泉の金色堂', 141.10, 39.002, 0.1, 7, k => { temple(k, 4.4, '#c9a24a', '#6f665a'); for (const x of [-4, 4]) tree(k, x, 0, 'pine', 1.4); }],
     ['土佐湾のクジラ', 133.62, 33.25, 0.12, 4, k => { k.cyl(0, 0, 0, 1.5, 0.06, '#dfe8e6', { seg: 10 }); k.cyl(0, 0, 0, 0.55, 1.8, '#4f6470', { r2: 0.3 }); for (const s of [-1, 1]) { k.beam([0, 1.7, 0], [s * 1.7, 2.7, 0], 0.55, '#4f6470'); } boat(k, -4.6, 2, '#ffffff', 1.1); }, 1],
     ['瀬戸大橋', 133.81, 34.385, 0.085, 11, k => { const c = '#e4e6e2'; k.box(0, 3.2, 0, 3, 0.5, 26, '#9a9f9f'); for (const z of [-7, 7]) { for (const x of [-1.6, 1.6]) k.box(x, 0, z, 0.5, 10, 0.6, c); for (const y of [2.4, 6, 9.4]) k.box(0, y, z, 3.4, 0.5, 0.5, c); k.box(0, -0.2, z, 5, 0.7, 2.4, '#b9bdb8'); } for (const x of [-1.6, 1.6]) { const Y = z => (Math.abs(z) > 7 ? 9.8 - (Math.abs(z) - 7) * 1.0 : 4.6 + (z / 7) ** 2 * 5.2); for (let z = -12; z < 12; z += 2) { k.beam([x, Y(z), z], [x, Y(z + 2), z + 2], 0.22, c); k.beam([x, Y(z), z], [x, 3.6, z], 0.1, c); } } }, 1],
     ['熊本城', 130.7058, 32.8062, 0.1, 13, keep('#474c50', '#6a7074', '#dfe4e6')],
-    ['港の観覧車', 139.6367, 35.4553, 0.09, 13, k => SPOT[3][1](k)],
-    ['桜島', 130.657, 31.593, 0.13, 11.6, (k, r) => SPOT[10][0](k, r), 1],
-    ['東寺の五重塔', 135.7478, 34.9806, 0.1, 13.5, k => pagoda(k)],
+    ['港の観覧車', 139.6367, 35.4553, 0.07, 13, k => SPOT[3][1](k)],
+    ['桜島', 130.657, 31.593, 0.1, 11.6, (k, r) => SPOT[10][0](k, r), 0, 0.2, 0.4],
+    ['東寺の五重塔', 135.7478, 34.9806, 0.07, 13.5, k => pagoda(k)],
     ['伊勢の神宮', 136.725, 34.455, 0.1, 7, k => { k.sh(5, 3.4, 4); k.box(0, 0, 0, 8, 0.3, 7, '#dcd8ca'); k.box(0, 1, -0.8, 5, 1.7, 2.8, '#c9a878'); for (const x of [-2.2, 0, 2.2]) k.box(x, 0, -0.8, 0.3, 1, 2.8, '#b08d66'); k.gable(0, 2.8, -0.8, 6.4, 1.9, 4.2, '#a68a5c', { wall: '#c9a878' }); k.in(0, 0, 3, 0, 0.55, () => torii(k, 1, '#c9b28a')); for (const x of [-4.4, 4.4]) tree(k, x, -1, 'pine', 1.5); }],
     ['松島', 141.08, 38.36, 0.11, 5, (k, r) => { for (const [x, z, s] of [[-3, 0, 1], [0.6, 1.8, 0.8], [2.8, -1.2, 1.1]]) { k.cyl(x, 0, z, 1.5 * s, 1.1 * s, '#cfc6ac', { r2: 1.25 * s, seg: 7, top: '#8f9f6c' }); k.in(x, 1.1 * s, z, 0, 1, () => { tree(k, -0.3, 0, 'pine', 0.75 * s); tree(k, 0.5, 0.3, 'pine', 0.55 * s); }); } }, 1],
-    ['青島', 131.475, 31.80, 0.11, 6, k => { k.cyl(0, 0, 0, 4, 0.5, '#d9ceae', { r2: 3.4, seg: 10, top: '#8f9f6c' }); k.in(0, 0.5, 0, 0, 1, () => { k.in(0, 0, 2.2, 0, 0.5, () => torii(k, 1, '#c05a42')); for (const [x, z] of [[-2, 0], [2, -0.4], [0, -1.6], [-1, 1.2], [1.6, 1.4]]) tree(k, x, z, 'palm', 1); }); }, 1],
+    ['青島', 131.475, 31.80, 0.11, 6, k => { k.cyl(0, 0, 0, 4, 0.5, '#d9ceae', { r2: 3.4, seg: 10, top: '#8f9f6c' }); k.in(0, 0.5, 0, 0, 1, () => { k.in(0, 0, 2.2, 0, 0.5, () => torii(k, 1, '#c05a42')); for (const [x, z] of [[-2, 0], [2, -0.4], [0, -1.6], [-1, 1.2], [1.6, 1.4]]) tree(k, x, z, 'palm', 1); }); }, 1, 0.1],
     ['十日町の棚田', 138.63, 37.10, 0.1, 4.5, k => { for (let i = 0; i < 5; i++) k.box(0, 0, -3.4 + i * 1.5, 8 - i * 0.5, 3 - i * 0.6, 1.5, '#a99a6e', { top: i % 2 ? '#9fb4a6' : '#b8bd84' }); }],
     ['松本城', 137.969, 36.238, 0.1, 13, keep('#3f4447', '#5d6366', '#8a8f8e')],
     ['東大寺', 135.840, 34.689, 0.1, 9, k => { temple(k, 8, '#ece5d4', '#6b7073'); k.box(0, 4.6, 0, 6, 0.9, 3.4, '#ece5d4'); k.jroof(0, 5.6, 0, 8, 5, 2.4, '#6b7073'); for (const x of [-1.6, 1.6]) k.box(x, 7.9, 0, 0.3, 0.7, 0.4, '#c9a24a'); }],
@@ -380,7 +380,7 @@ const TOWN = (() => {
     ['倉敷の蔵', 133.771, 34.596, 0.1, 6, k => { for (const [x, z] of [[-1.8, -2], [2.2, -1.6]]) { k.sh(3, 3, 3.6, x, z); k.box(x, 0, z, 3.3, 2.6, 2.8, '#fbfaf4'); k.box(x, 0, z, 3.36, 0.9, 2.86, '#565c60'); k.gable(x, 2.7, z, 3.9, 1.2, 3.4, SLATE, { wall: '#fbfaf4' }); k.win(x, 1.5, z + 1.4, 0.7, 0.6, 0); } k.box(0, 0, 2, 8.4, 0.14, 2, '#4fa9cf'); for (const z of [0.9, 3.1]) k.box(0, 0, z, 8.4, 0.35, 0.25, '#b9b2a0'); k.box(1.2, 0.3, 2, 1.3, 0.2, 2.6, '#b08d66'); tree(k, -3.4, 2.6 + 1, 'leaf', 0.8); }],
     ['別府の温泉', 131.50, 33.28, 0.1, 5, k => SPOT[10][2](k)],
     ['吉野ヶ里', 130.385, 33.325, 0.1, 8, k => { for (const [x, z, s] of [[-2.6, 1.6, 1], [2.8, 2, 0.8]]) k.cyl(x, 0, z, 2 * s, 2.6 * s, '#a89468', { r2: 0.2, seg: 8 }); for (const x of [-0.9, 0.9]) for (const z of [-2.7, -0.9]) k.box(x, 0, z, 0.22, 4.6, 0.22, '#8f7350'); k.box(0, 4.4, -1.8, 2.8, 0.25, 2.8, '#a5865e'); k.jroof(0, 6, -1.8, 3.2, 3.2, 1.6, '#a89468'); for (const s of [-1, 1]) k.box(s * 1.2, 4.6, -1.8, 0.14, 1.4, 2.4, '#8f7350'); }],
-    ['琵琶湖の鳥居', 136.03, 35.274, 0.09, 9, k => torii(k, 1.5, '#c05a42'), 2],
+    ['琵琶湖の鳥居', 136.011, 35.274, 0.09, 9, k => torii(k, 1.5, '#c05a42'), 2],
     ['出雲の大社', 132.685, 35.402, 0.1, 9, k => { k.sh(5, 4, 6); k.box(0, 0, 0, 8, 0.4, 7, '#cfcab8'); for (const x of [-2, 0, 2]) for (const z of [-1.6, 1]) k.box(x, 0.4, z, 0.35, 2, 0.35, '#8f7350'); k.box(0, 2.4, -0.3, 5, 2.2, 3.6, '#a5865e'); k.gable(0, 4.8, -0.3, 6.6, 2.6, 5.4, '#7a6a55', { z: 1, wall: '#a5865e' }); for (const s of [-1, 1]) for (const z of [-2.6, 2]) k.beam([s * 0.1, 7.2, z], [s * 0.9, 8.6, z], 0.18, '#8f7350'); k.beam([0, 0.4, 5], [0, 2.4, 1.6], 1, '#a5865e'); }],
     ['川越の時の鐘', 139.483, 35.923, 0.1, 9, k => { k.sh(2.4, 2.4, 7); k.box(0, 0, 0, 2.6, 6, 2.6, '#6f5a48', { w2: 2, d2: 2 }); for (const y of [2, 4]) k.box(0, y, 0, 2.7, 0.16, 2.7, '#574638'); k.box(0, 6, 0, 2.8, 0.2, 2.8, '#574638'); for (const x of [-0.9, 0.9]) for (const z of [-0.9, 0.9]) k.box(x, 6.2, z, 0.16, 1.2, 0.16, '#574638'); k.jroof(0, 7.5, 0, 3.4, 3.4, 1.3, SLATE); for (const x of [-3.4, 3.4]) { k.box(x, 0, 0.4, 2.8, 2.5, 3, '#4d5153'); k.gable(x, 2.6, 0.4, 3.3, 1.1, 3.5, SLATE, { wall: '#4d5153' }); } }],
     ['牧之原の茶畑', 138.17, 34.79, 0.1, 4, k => { rows(k, '#7f9560'); k.box(5.6, 0, -1, 2, 1.6, 2, '#e6dfcf'); k.gable(5.6, 1.7, -1, 2.5, 0.9, 2.5, SLATE); }],
@@ -394,18 +394,21 @@ const TOWN = (() => {
     ['甲府盆地のぶどう畑', 138.73, 35.68, 0.1, 4, k => { for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) { const x = -3.3 + j * 2.2, z = -2.2 + i * 2.2; k.box(x, 0, z, 0.14, 1.5, 0.14, '#8f7350'); k.box(x, 1.5, z, 1.9, 0.3, 1.9, '#86995f'); k.box(x + 0.4, 1, z + 0.5, 0.3, 0.5, 0.3, '#7a6a86'); } }],
     ['山寺', 140.437, 38.313, 0.1, 9, (k, r) => { hill(k, r, 4.6, 6, { rows: 4, seg: 8, pow: 0.7, cols: ['#8f9572', '#9a9a80', '#a5a08c', '#aeaa98'] }); k.in(1.5, 3, 2.1, 0, 0.42, () => temple(k, 5, '#a5865e')); k.in(-1.6, 1.4, 3, 0, 0.42, () => temple(k, 5, '#a5865e')); for (const x of [-3.6, 3.8]) tree(k, x, 3, 'pine', 1.1); }],
   ];
+  // 街並みの中にもある名所（県 → 設計図の数字）。遠くからも近くからも、その区画に少し大きく1つだけ立てる。桜島は街の外の本当の場所
+  const TWIN = { 0: '1', 11: '1', 14: '4', 19: '2', 21: '1' };
   const TOWNS = 0.075, PREF = [], nearSet = []; let farG = null, farIdx = null, nearG = null, grow = [];
   const SEAY = 2.12, UP = [['school', 0], ['hospital', 1], ['factory', 2], ['base', 3], ['power', 4], ['house', 5]];
   // 県ごとの場所割り。名所、事務所、政権の成果の場所を、その県の陸の上だけから選ぶ
   function survey() {
     const biwa = [[136.02, 35.42, 136.1, 35.25, 2.1], [136.1, 35.25, 135.93, 35.06, 1]].map(([a, b, c, d, w]) => [W.geo(a, b), W.geo(c, d), w]), lake = (x, z, m) => biwa.some(([a, b, w]) => { const u = b.x - a.x, v = b.z - a.z, t = clamp(((x - a.x) * u + (z - a.z) * v) / (u * u + v * v), 0, 1); return Math.hypot(x - a.x - u * t, z - a.z - v * t) < w + m; }); // 琵琶湖の上には建てない
     for (let p = 0; p < 47; p++) {
-      const A = W.anchor[p], P = W.pad[p], used = [], g = MARK[p], q = W.geo(g[1], g[2]), hw = P.w / 2, hd = P.d / 2, r = g[3] * 5, out = (x, z, m) => Math.max(Math.abs(x - P.x) - hw, Math.abs(z - P.z) - hd) > m, off = () => true, sea = g[6];
-      const good = (x, z) => out(x, z, r + 0.05) && off(x, z, r) && (sea === 2 || (sea ? W.coast(x, z) < -r * 0.7 : W.prefAt(x, z) === p && W.coast(x, z) > r * 0.6)); let L = null; const dx = q.x - A.x, dz = q.z - A.z, base = Math.atan2(dz, dx), far = Math.hypot(dx, dz);
+      const A = W.anchor[p], P = W.pad[p], used = [], g = MARK[p], q = W.geo(g[1], g[2]), hw = P.w / 2, hd = P.d / 2, r = g[3] * 5, out = (x, z, m) => Math.max(Math.abs(x - P.x) - hw, Math.abs(z - P.z) - hd) > m, off = () => true, sea = g[6], edge = g[7];
+      const good = (x, z) => out(x, z, r + 0.05 - (g[8] || 0)) && off(x, z, r) && (sea === 2 || (sea ? W.coast(x, z) < -(edge ?? r * 0.7) : W.prefAt(x, z) === p && W.coast(x, z) > (edge ?? r * 0.6))); const twin = TWIN[p] && LAY[W.CITY.indexOf(p)].cells.find(c => c.t === TWIN[p]); let L = twin ? { x: A.x + twin.x * W.TOWN, z: A.z + twin.z * W.TOWN } : null; const dx = q.x - A.x, dz = q.z - A.z, base = Math.atan2(dz, dx), far = Math.hypot(dx, dz);
       const seen = far < 1.2 ? [q.x, q.z] : [q.x, q.z]; for (let d = 0; d < 9 && !L; d += 0.2) { const c = []; for (let i = 0; i < 24; i++) { const t = i * 0.2618, x = seen[0] + Math.cos(t) * d, z = seen[1] + Math.sin(t) * d; if (good(x, z)) { let b = Math.abs(Math.atan2(z - A.z, x - A.x) - base); if (b > Math.PI) b = 2 * Math.PI - b; c.push([b, x, z]); } } if (c.length) { c.sort((a, b) => a[0] - b[0]); L = { x: c[0][1], z: c[0][2] }; } } L ||= { x: q.x, z: q.z };
-      L.y = sea === 1 ? SEAY : W.height(L.x, L.z) - 0.02; used.push([L.x, L.z, r]);
+      L.y = sea === 1 ? SEAY : twin ? A.y + 0.05 : W.height(L.x, L.z) - 0.02; used.push([L.x, L.z, r]);
       // 事務所と成果の場所。町の近くから順に
-      const all = [], G0 = 0.74; for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { const x = A.x + (i + (j & 1) / 2) * G0, z = A.z + j * G0 * 0.92, h = W.height(x, z); if (!out(x, z, 0.36) || !off(x, z, 0.4) || lake(x, z, 0.4) || h > 4.4 || h < 2.9 || (p !== 39 && Math.abs(x - W.pad[39].x) < W.pad[39].w / 2 + 1.3 && Math.abs(z - W.pad[39].z) < W.pad[39].d / 2 + 1.3) || (Math.abs(x - A.x) < 0.6 && z < A.z - hd && z > A.z - hd - 1.2)) continue; if (![[0, 0], [0.36, 0.3], [-0.36, 0.3], [0.36, -0.3], [-0.36, -0.3]].every(([a, b]) => W.prefAt(x + a, z + b) === p && W.coast(x + a, z + b) > 0.05)) continue; if (Math.abs(W.height(x + 0.35, z) - W.height(x - 0.35, z)) > 0.5) continue; if (used.some(([a, b, m]) => Math.hypot(a - x, b - z) < m + 0.36)) continue; all.push({ x, z, y: h, d: Math.max(Math.abs(x - P.x) - hw, Math.abs(z - P.z) - hd) + Math.hypot(x - A.x, z - A.z) * 0.25 }); }
+      const all = [], G0 = 0.74, ex = p === 29 ? 0.22 : 0.36, ez = p === 29 ? 0.2 : 0.3; // 沖縄は島がせまいので、海ぎわまで使う
+       for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { const x = A.x + (i + (j & 1) / 2) * G0, z = A.z + j * G0 * 0.92, h = W.height(x, z); if (!out(x, z, 0.36) || !off(x, z, 0.4) || lake(x, z, 0.4) || h > 4.4 || h < 2.9 || (p !== 39 && Math.abs(x - W.pad[39].x) < W.pad[39].w / 2 + 1.3 && Math.abs(z - W.pad[39].z) < W.pad[39].d / 2 + 1.3) || (Math.abs(x - A.x) < 0.6 && z < A.z - hd && z > A.z - hd - 1.2)) continue; if (![[0, 0], [ex, ez], [-ex, ez], [ex, -ez], [-ex, -ez]].every(([a, b]) => W.prefAt(x + a, z + b) === p && W.coast(x + a, z + b) > 0.05)) continue; if (Math.abs(W.height(x + 0.35, z) - W.height(x - 0.35, z)) > 0.5) continue; if (used.some(([a, b, m]) => Math.hypot(a - x, b - z) < m + 0.36)) continue; all.push({ x, z, y: h, d: Math.max(Math.abs(x - P.x) - hw, Math.abs(z - P.z) - hd) + Math.hypot(x - A.x, z - A.z) * 0.25 }); }
       all.sort((a, b) => a.d - b.d); const n = Math.min(32, all.length), w = P.city ? 1 : Math.min(8, Math.max(0, n - 8)), work = all.slice(n - w, n), seats = all.slice(0, n - w); if (work.length > 6) { const c = work.reduce((a, b) => (W.coast(a.x, a.z) < W.coast(b.x, b.z) ? a : b)); work.splice(work.indexOf(c), 1); work.splice(6, 0, c); } PREF[p] = { mark: L, seats, work, ents: [], sig: null, near: null, far: null };
     }
     { const m = PREF[39].mark, A = W.anchor[39]; m.x = A.x - 80 * W.TOWN; m.z = A.z + 49 * W.TOWN; m.y = W.height(m.x, m.z) - 0.02; } // 赤白の塔は、実際と同じ議事堂の真南へ
@@ -421,7 +424,7 @@ const TOWN = (() => {
   function scene(k, p) {
     const A = W.anchor[p], reg = W.region[p], th = { ...TH[reg], fill: 'h' }, C0 = CORE.PREFS[p], peak = { 大阪: 19, 福岡: 15, 兵庫: 13, 埼玉: 12, 千葉: 12, 静岡: 9 }[C0.name] || 4.5 + C0.city * 4.5;
     if (!W.pad[p].city) { const r = rng(p * 77 + 5), n = clamp(5 + CORE.PREFS[p].n, 7, 16), L = { area: reg, th, cw: 8.2, ch: 8.2, s: 1, top: peak, sig: 13 }, c = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) c.push([(i - 1.5) * 8.2 + Math.sign(i - 1.5) * 0.9, (j - 1.5) * 8.2 + Math.sign(j - 1.5) * 0.9, r()]); c.sort((a, b) => Math.hypot(a[0], a[1]) + a[2] * 4 - Math.hypot(b[0], b[1]) - b[2] * 4);
-      k.at(A.x, A.z, 0, TOWNS, A.y + 0.05); for (const d of [[33, 2], [2, 33]]) k.box(0, 0, 0, d[0], 0.12, d[1], '#8a97a6'); c.forEach(([x, z], i) => { const t = i >= n ? (r() < 0.25 ? 't' : r() < 0.55 ? 'h' : 'f') : i === 0 ? 'K' : i < 1 + CORE.PREFS[p].n * 0.45 ? (peak > 11 && i < 5 ? 's' : 'b') : 'h'; k.at(A.x + x * TOWNS, A.z + z * TOWNS, 0, TOWNS, A.y + 0.05); if (t === 'K') { BIG.cityhall.draw(k, seatName(p)); } else decor(k, { t, x, z, rnd: p * 131 + i * 17, c: i, r: 0 }, L); }); }
+      const TS = TOWNS * W.pad[p].w / 2.6; k.at(A.x, A.z, 0, TS, A.y + 0.05); for (const d of [[33, 2], [2, 33]]) k.box(0, 0, 0, d[0], 0.12, d[1], '#8a97a6'); c.forEach(([x, z], i) => { const t = i >= n ? (r() < 0.25 ? 't' : r() < 0.55 ? 'h' : 'f') : i === 0 ? 'K' : i < 1 + CORE.PREFS[p].n * 0.45 ? (peak > 11 && i < 5 ? 's' : 'b') : 'h'; k.at(A.x + x * TS, A.z + z * TS, 0, TS, A.y + 0.05); if (t === 'K') { BIG.cityhall.draw(k, seatName(p)); } else decor(k, { t, x, z, rnd: p * 131 + i * 17, c: i, r: 0 }, L); }); }
     if (p === 39) nagata(k, A);
   }
   // 状態で変わる物
@@ -454,7 +457,7 @@ const TOWN = (() => {
   const farCity = a => still(new Kit(1), k => {
     const L = LAY[a], th = L.th, r = rng(a + 1), A = W.anchor[L.p]; k.to(A.x, A.y + 0.05, A.z, W.TOWN);
     for (const q of L.rivers) { const e = q.pts[q.pts.length - 1]; k.box((q.pts[0][0] + e[0]) / 2, 0, (q.pts[0][1] + e[1]) / 2, 4.2, 0.2, Math.min(88, q.len), '#7cc6df'); } for (const q of L.roads) { const p = q.pts[0], e = q.pts[q.pts.length - 1]; k.box((p[0] + e[0]) / 2, 0, (p[1] + e[1]) / 2, q.dir === 'h' ? Math.min(96, q.len) : 3, 0.3, q.dir === 'h' ? 3 : q.len, '#8a97a6'); }
-    for (const c of L.cells) { if (c.deep || c.t === '~' || SITE[c.t] || (a === 4 && 'BMN'.includes(c.t))) continue; k.at(c.x, c.z, c.yaw, L.s); const t = c.t; if (t === '.') { quarter(k, c, L); fillLot(k, c, L, () => false); } else if (t === 'S') station(k, L); else if (LETTER[t]) { if (stands(a, t)) BIG[LETTER[t]].draw(k, t === 'K' ? seatName(L.p) : '', a === 4); else decor(k, { ...c, t: a === 4 ? 'b' : 't' }, L); } else decor(k, c, L); }
+    for (const c of L.cells) { if (c.deep || c.t === '~' || SITE[c.t] || (a === 4 && 'BMN'.includes(c.t)) || c.t === (L.p === 20 ? '1' : TWIN[L.p])) continue; k.at(c.x, c.z, c.yaw, L.s); const t = c.t; if (t === '.') { quarter(k, c, L); fillLot(k, c, L, () => false); } else if (t === 'S') station(k, L); else if (LETTER[t]) { if (stands(a, t)) BIG[LETTER[t]].draw(k, t === 'K' ? seatName(L.p) : '', a === 4); else decor(k, { ...c, t: a === 4 ? 'b' : 't' }, L); } else decor(k, c, L); }
     k.at(0, 0); ways(k, L);
     for (const e of things(a)) if (!e.part && !BIG[e.kind] && e.type !== 'road' && e.type !== 'rail') { k.at(e.x, e.z, 0, e.s); e.draw(k); }
   });
