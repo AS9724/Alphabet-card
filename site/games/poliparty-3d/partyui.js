@@ -121,7 +121,7 @@ const PARTYUI = (() => {
         onpick(h) { const a = h?.area; if (a === undefined || a === null) return; if (!v.pick.list.some(z => z.area === a)) { H.sound('bad'); H.hop(W.anchor[a], '支部がない', 'bad'); return; } take(a); } });
     } else {
       if (v.area !== null && G.view.level !== 'near') W.go('near', v.area); const two = v.key === 'issue';
-      H.open('turn', { big: true, skin: 'turn', kind: TK[v.key] || 'party', know: `turn:${v.key}${s.turn.issue || ''}`, title: v.title, close, on, html() { const w = view(), o = w.opts.find(q => q.k === k); return `${o?.cost > 0 && H.cashBar ? H.cashBar(o.cost) : ''}${two ? '' : `<p class="lead">${esc(w.line)}</p>`}<div class="tt ${two ? 'two' : ''}">${w.opts.map((q, i) => card2(q, q.k === k, two && i > 1 ? 'wide' : '')).join('')}</div>${o ? detail(o) : ''}${go(v, o)}`; } });
+      H.open('turn', { big: true, skin: 'turn', kind: TK[v.key] || 'party', know: `turn:${v.key}${s.turn.issue || ''}`, title: v.title, close, on, html() { const w = view(), o = w.opts.find(q => q.k === k); return `${o?.cost > 0 && H.cashBar ? H.cashBar(o.cost) : ''}${two ? '' : `<p class="lead">${esc(w.line)}</p>`}${v.key === 'budget' && s.turn?.cut && (!o || innerHeight >= 700) ? TRENDUI.voice(LETTERS.byGroup(s, s.turn.cut) || LETTERS.byGroup(s, s.turn.up)) : ''}<div class="tt ${two ? 'two' : ''}">${w.opts.map((q, i) => card2(q, q.k === k, two && i > 1 ? 'wide' : '')).join('')}</div>${o ? detail(o) : ''}${go(v, o)}`; } });
     }
     H.sound('bell');
   }

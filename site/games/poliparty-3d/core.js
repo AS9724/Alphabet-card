@@ -761,7 +761,7 @@ const CORE = (() => {
     if (t.key === 'spot') spotGo(s, k); else if (t.key === 'local') { s.localWay = { way: k, areas: k === 'go' ? [...areas] : [] }; gain(s, { ...o.ok, locs: null }); out.fx = fxRows(s, o, o.ok); } else if (t.key === 'upper') { s.upperWay = k; out.fx = fxRows(s, o, o.ok); gain(s, o.ok); for (const [a, n] of o.ok.locs || []) s.p[a].me.loc += n; }
     else if (t.key === 'rift') { out.ok = o.p >= 1 || rnd(s) < o.p; const f = out.ok ? o.ok : o.ng; out.fx = f.show; gain(s, f); }
     else if (t.key === 'fund') { out.ok = o.p >= 1 || rnd(s) < o.p; const f = out.ok ? o.ok : o.ng; out.fx = f.show; gain(s, f); if (k !== 'bust') s.mends = { n: (s.mends?.n || 0) + 1, m: s.m }; }
-    else { const open = t.key === 'budget' ? standOpen(s) : null; out.ok = o.p >= 1 || rnd(s) < o.p; const f = out.ok ? o.ok : o.ng; out.fx = fxRows(s, o, f); gain(s, f); if (t.key === 'budget') s.stand = { y: Math.floor(s.m / 12), way: k, ok: out.ok, open: open || (k === 'talk' ? 'none' : null) }; else if (t.key === 'issue' && k !== 'free') s.said = { ...(s.said || {}), [t.issue]: k }; }
+    else { const open = t.key === 'budget' ? standOpen(s) : null; out.ok = o.p >= 1 || rnd(s) < o.p; const f = out.ok ? o.ok : o.ng; out.fx = fxRows(s, o, f); gain(s, f); if (t.key === 'budget') s.stand = { y: Math.floor(s.m / 12), way: k, ok: out.ok, open: open || (k === 'talk' ? 'none' : null), up: t.up, cut: t.cut }; else if (t.key === 'issue' && k !== 'free') s.said = { ...(s.said || {}), [t.issue]: k }; }
     s.turned = { ...(s.turned || {}), [t.key]: t.id }; s.turns = [...(s.turns || []), { m: s.m, key: t.key, k, ok: out.ok, issue: t.issue }].slice(-30); s.turn = null; return out;
   }
   // 来月に進む前に、決めることがあるか。1つずつ。投票の月は後に回す
