@@ -1,8 +1,8 @@
 // つなぎ役。状態・時間・命令・保存だけを持つ。絵は world.js と town.js、操作の画面は hud.js、計算は core.js
 const G = (() => {
-  const R = CORE, KEY = 'seito-3d-1', HOT = window.claude?.hot, L = {};
+  const R = CORE, HOT = window.claude?.hot, L = {};
   const G = { R, s: null, speed: 0, view: { level: 'japan', area: null }, night: false, on(e, f) { (L[e] = L[e] || []).push(f); }, emit(e, d) { for (const f of L[e] || []) f(d); } };
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(G.s)); } catch {} };
+  let live = false; const save = () => { if (live) SAVES.auto(G.s); }; // 題の画面の後ろにある仮の党は保存しない
   G.changed = () => { OPENING.rule(G.s); if (!G.night) FOLK.sync(G.s); save(); G.emit('change'); };
   G.say = text => { const s = G.s; s.news.unshift([s.m, text]); s.news.length = Math.min(20, s.news.length); G.emit('news', text); };
   // 命令。core.js の関数名をそのまま呼ぶ。成功なら null、だめなら理由の文字を返す
@@ -39,11 +39,13 @@ const G = (() => {
     const next = () => { if (k >= list.length) return G.emit('night:end', { ...r, total: G.s.seats, gov: g }); const [ev, b, area] = list[k++]; total += b.seats; G.emit(ev, { area, name: b.name, seats: b.seats, winner: b.winner, riv: b.riv, total, folk: r.folk[ev === 'night:area' ? 'area' : 'block'][area] || null, left: list.length - k }); wait(ev === 'night:area' ? 280 : 550); }; let id = 0; const wait = ms => { clearTimeout(id); id = setTimeout(next, Math.max(12, ms * G.nightRate())); }; turnOver = () => { if (G.night && k < list.length) wait(280); }; wait(900); return null;
   };
   G.nightDone = () => { G.night = false; G.changed(); };
-  G.start = o => { G.s = R.newGame(o); if (o?.start === 'ruling') { GOV.startRuling(G.s); const s = G.s; s.planks = null; s.kept = {}; s.vowAt = {}; s.mark = null; s.owe = 0; for (const p of s.pacts) p.law = p.not = null; /* これまで支えてきた団体。法律の約束はしていない */ } /* 政権公約は、プレイヤーが自分で選ぶ */ else { FOLK.sync(G.s); OPENING.begin(G.s); } G.night = false; TREND.start(G.s); G.pace(0); G.emit('new'); G.changed(); };
+  G.start = (o, slot) => { if (slot) SAVES.use(slot); live = true; G.s = R.newGame(o); if (o?.start === 'ruling') { GOV.startRuling(G.s); const s = G.s; s.planks = null; s.kept = {}; s.vowAt = {}; s.mark = null; s.owe = 0; for (const p of s.pacts) p.law = p.not = null; /* これまで支えてきた団体。法律の約束はしていない */ } /* 政権公約は、プレイヤーが自分で選ぶ */ else { FOLK.sync(G.s); OPENING.begin(G.s); } G.night = false; TREND.start(G.s); G.pace(0); G.emit('new'); G.changed(); };
+  // 保存した続きから始める
+  G.load = n => { const s = SAVES.read(n); if (!s) return false; G.pace(0); SAVES.use(n); tidyOld(s); G.s = s; G.night = false; live = true; TREND.start(G.s); FOLK.sync(G.s); G.emit('new'); G.changed(); return true; };
   // 前の保存に残っている、候補者を1人ずつ選ぶ仕組みの記録を外す。選んだ人は、ふつうの党員として残る
   function tidyOld(s) { OPENING.free(s); delete s.star; const d = s.drive; if (!d) return; if (d.plan?.type === 'back') d.plan = null; for (const k of ['wish', 'circle']) if (d.found) delete d.found[k]; if (d.use) delete d.use.back; }
   G.boot = () => {
-    const go = d => { try { G.s = d?.s || JSON.parse(localStorage.getItem(KEY)); } catch {} const fresh = G.s?.v !== R.VERSION; if (!fresh) tidyOld(G.s); if (fresh) G.s = R.newGame({ seed: 5 }); WORLD.init(G, document.getElementById('gl')); TOWN.init(G, WORLD); BGM.init(G); HUD.init(G, WORLD, fresh); RESULTUI.init(G, WORLD, HUD); if (typeof CHEER !== 'undefined') CHEER.init(G, HUD); if (typeof MISSIONUI !== 'undefined') MISSIONUI.init(G, WORLD, HUD); GUIDEUI.init(G); if (typeof DRIVEUI !== 'undefined') DRIVEUI.init(G, WORLD, HUD); TREND.start(G.s); TRENDUI.init(G, WORLD, HUD); if (typeof NEARUI !== 'undefined') NEARUI.init(G, HUD); if (typeof FLUXUI !== 'undefined') FLUXUI.init(G, HUD); if (typeof SOONUI !== 'undefined') SOONUI.init(G, HUD); GOVUI.init(G, WORLD, HUD); COACHUI.init(G, WORLD, HUD); if (typeof FEEDBACK !== 'undefined') FEEDBACK.init(G, HUD); if (typeof WORLDUI !== 'undefined') WORLDUI.init(G, WORLD, HUD); FOLK.sync(G.s); if (typeof FOLKUI !== 'undefined') FOLKUI.init(G, WORLD, HUD); G.emit('new'); G.changed(); };
+    const go = d => { G.s = d?.s; live = !!d?.s; SAVES.init(G, HUD); const fresh = G.s?.v !== R.VERSION; if (!fresh) tidyOld(G.s); if (fresh) G.s = R.newGame({ seed: 5 }); WORLD.init(G, document.getElementById('gl')); TOWN.init(G, WORLD); BGM.init(G); HUD.init(G, WORLD, fresh); RESULTUI.init(G, WORLD, HUD); if (typeof CHEER !== 'undefined') CHEER.init(G, HUD); if (typeof MISSIONUI !== 'undefined') MISSIONUI.init(G, WORLD, HUD); GUIDEUI.init(G); if (typeof DRIVEUI !== 'undefined') DRIVEUI.init(G, WORLD, HUD); TREND.start(G.s); TRENDUI.init(G, WORLD, HUD); if (typeof NEARUI !== 'undefined') NEARUI.init(G, HUD); if (typeof FLUXUI !== 'undefined') FLUXUI.init(G, HUD); if (typeof SOONUI !== 'undefined') SOONUI.init(G, HUD); GOVUI.init(G, WORLD, HUD); COACHUI.init(G, WORLD, HUD); if (typeof FEEDBACK !== 'undefined') FEEDBACK.init(G, HUD); if (typeof WORLDUI !== 'undefined') WORLDUI.init(G, WORLD, HUD); FOLK.sync(G.s); if (typeof FOLKUI !== 'undefined') FOLKUI.init(G, WORLD, HUD); G.emit('new'); G.changed(); };
     HOT?.snapshot?.(() => ({ s: G.s })); if (HOT?.ready) HOT.ready(go); else go(HOT?.data);
   };
   return G;
