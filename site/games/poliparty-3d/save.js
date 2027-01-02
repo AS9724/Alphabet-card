@@ -33,7 +33,7 @@ const SAVES = (() => {
       });
   }
   function menu() {
-    dialog('menu', 'メニュー', () => `<div class="sv-menu"><button class="sv-do main" data-k="save">セーブ</button><button class="sv-do" data-k="vol">音量</button><button class="sv-do" data-k="voice">感想を送る</button><button class="sv-do" data-k="title">最初の画面へ</button></div>`,
+    dialog('menu', 'メニュー', () => `<div class="sv-menu"><button class="sv-do main" data-k="save">セーブ</button><button class="sv-do" data-k="vol">音量</button>${FEEDBACK.ready ? '<button class="sv-do" data-k="voice">感想を送る</button>' : ''}<button class="sv-do" data-k="title">最初の画面へ</button></div>`,
       (k, v, show, d) => { H.sound('tap'); d.close(k === 'title' ? 'stay' : ''); if (k === 'save') open(); if (k === 'vol') BGM.panel(); if (k === 'voice') FEEDBACK.open(); if (k === 'title') H.title(); });
   }
   function init(g, hud) { G = g; H = hud; }
