@@ -12,7 +12,7 @@ const GUIDEUI = (() => {
   function draw() {
     const c = M.CH[ch], t = on && c.list.find(x => x.id === on), x = '<button class="gd-x" data-g="x" aria-label="閉じる"></button>';
     d.innerHTML = t ? `<header><button class="gd-back" data-g="back" aria-label="一覧に戻る"></button><h2><small>${c.name}</small>${esc(t.name)}</h2>${x}</header><div class="gd-body">${item(t)}</div>`
-      : `<header><h2>制度便覧</h2>${x}</header><nav>${M.CH.map((q, i) => `<button data-g="ch" data-v="${i}" aria-pressed="${i === ch}" aria-label="${q.name}">${q.tab}</button>`).join('')}</nav><div class="gd-body">${c.year ? year(c) : `<div class="gd-list">${c.list.map(q => `<button data-g="on" data-v="${q.id}">${esc(q.name)}</button>`).join('')}</div>`}</div>`;
+      : `<header><h2>制度便覧</h2>${x}</header><nav>${M.CH.map((q, i) => `<button data-g="ch" data-v="${i}" aria-pressed="${i === ch}" aria-label="${q.name}">${q.tab}</button>`).join('')}</nav><div class="gd-body">${c.year ? year(c) : `<div class="gd-list">${c.list.map(q => `<button data-g="on" data-v="${q.id}">${esc(q.name)}</button>`).join('')}</div>`}<p class="gd-src">地図の一部は、地球地図日本（国土地理院）をもとに作成</p></div>`;
   }
   function open(id) {
     if (d) return; const f = id && M.find(id); ch = id === 'YEAR' ? M.CH.findIndex(x => x.id === 'year') : f ? M.CH.indexOf(f.c) : ch; on = f ? id : null; const back = document.activeElement, held = G && !G.modal; if (held) G.modal = true; // 読む間は時間を止める
