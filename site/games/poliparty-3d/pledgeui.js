@@ -19,6 +19,12 @@ const PLEDGEUI = (() => {
     'wage+': ['時給で働く人の収入が増える', '小さな会社の経営が苦しくなる'], 'wage-': ['小さな会社が無理なく続けられる', '働く人の賃上げに時間がかかる'],
     'farm+': ['国内の食料と農村を支えられる', '毎年の財源が必要になる'], 'farm-': ['新しい会社が入り、値段が下がる', '農家や運送の仕事が不安定になる'],
   };
+  // 政権を取ったら何をするか。守ったと数える条件（core.js の PLANKS の law・not と MORE）と同じことを書く。法律の名前は gov.js から引く
+  const OR = { 'tax+': '消費税の税率を下げる', 'bond+': '教育・土木・産業の予算を大きく増やす', 'edu+': '教育の予算を大きく増やす', 'def+': '防衛の予算を大きく増やす' };
+  function work(id) {
+    const V = typeof GOV !== 'undefined' ? GOV : require('./gov.js'), p = plank(id), nm = l => l.map(x => `「${V.LAW[x].name}」`), law = nm(p.law), not = nm(p.not);
+    return law.length ? (p.issue === 'ken' ? '憲法改正の案を1つ、国会に出す' : `${law[0]}の法律をつくる${OR[id] ? `。または、${OR[id]}` : ''}`) : (p.issue === 'ken' ? '憲法改正の案に賛成しない' : `${not[0]}の法律をつくらない`);
+  }
   const cho = v => (Math.abs(v) < 0.05 ? '' : `年に約${Math.round(Math.abs(v) * 10) / 10}兆円`), net = ids => ids.reduce((t, id) => t + plank(id).cost, 0);
   const costOf = v => (!cho(v) ? '国の費用は、ほとんど変わらない' : v > 0 ? `${cho(v)}の財源が必要` : `国の費用が${cho(v)}減る`);
   const FLAG = { tax: 'tax+', edu: 'edu+', def: 'def+', peace: 'def-', care: 'old-', grow: 'bond+' }; // 始める時に選んだ「一番に訴える政策」を、1つ目の約束にする。外すこともできる
@@ -29,7 +35,7 @@ const PLEDGEUI = (() => {
     if (t.look) {
       const mine = P.find(id => plank(id).issue === t.look), id = t.hit, p = id && plank(id), full = P.length >= N && !mine;
       return `<div class="pl-side"><div class="pl-two">${['+', '-'].map(z => t.look + z).map(x => `<button data-act="plhit" data-v="${x}" class="${x === id ? 'on' : ''}" aria-pressed="${x === id}">${esc(plank(x).name)}</button>`).join('')}</div>
-<div class="pl-say">${p ? `<p><i>良い点</i>${SAY[id][0]}</p><p><i>心配な点</i>${SAY[id][1]}</p><p><i>お金</i>${costOf(p.cost)}</p>` : ''}</div>
+<div class="pl-say">${p ? `<button data-act="plmore" aria-expanded="${!!t.more}">${t.more ? '中身を閉じる' : '中身を見る'}</button>${t.more ? `<p><i>すること</i>${esc(work(id))}</p><p><i>良い点</i>${SAY[id][0]}</p><p><i>心配な点</i>${SAY[id][1]}</p><p><i>お金</i>${costOf(p.cost)}</p>` : ''}` : ''}</div>
 <div class="keys"><button class="key" data-act="${mine ? 'pldrop' : 'plback'}"><b>${mine ? '約束から外す' : 'ほかの争点'}</b></button><button class="key main" data-act="pladd" ${!p || full ? 'disabled' : ''}><b>${full ? `約束は${N}つまで` : mine ? 'これでよい' : '約束する'}</b></button></div></div>`;
     }
     const left = N - P.length; return `<div class="pl-all"><div class="pl-grid" role="group" aria-label="争点">${ISSUE.map(k => { const id = P.find(x => plank(x).issue === k); return `<button data-act="pllook" data-v="${k}" class="${id ? 'on' : ''}"><i>${ic[k]}</i><span>${plank(k + '+').topic}</span></button>`; }).join('')}</div>
@@ -38,12 +44,12 @@ const PLEDGEUI = (() => {
   }
   // 押された時。next=次の画面へ
   function on(t, act, v) {
-    if (act === 'pllook') { t.look = v; t.hit = t.planks.find(id => plank(id).issue === v) || null; } else if (act === 'plback') t.look = t.hit = null; else if (act === 'plhit') t.hit = v;
+    if (act === 'pllook') { t.look = v; t.hit = t.planks.find(id => plank(id).issue === v) || null; } else if (act === 'plback') t.look = t.hit = null; else if (act === 'plhit') t.hit = v; else if (act === 'plmore') t.more = !t.more;
     else if (act === 'pldrop') { t.planks = t.planks.filter(id => plank(id).issue !== t.look); t.look = t.hit = null; }
     else if (act === 'pladd' && t.hit) { const i = t.planks.findIndex(id => plank(id).issue === t.look); if (i >= 0) t.planks[i] = t.hit; else if (t.planks.length < N) t.planks.push(t.hit); t.look = t.hit = null; }
     else if (act === 'plok') return t.planks.length === N ? 'next' : null; return act.startsWith('pl') ? 'draw' : null;
   }
   const names = ids => ids.map(id => esc(plank(id).name)); // 公約の名前の一覧
-  return { N, SAY, ISSUE, begin, head, html, on, names, net, costOf };
+  return { N, SAY, work, ISSUE, begin, head, html, on, names, net, costOf };
 })();
 if (typeof module !== 'undefined') module.exports = PLEDGEUI;
